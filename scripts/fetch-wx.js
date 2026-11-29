@@ -15,14 +15,39 @@
 
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { fetchJsonWithRetry, sleep } from "./lib/http.js";
+import { sleep } from "./lib/http.js";
 import { hourlyVariables, makeConusGrid, gridPoint, buildWxFiles } from "../assets/js/planner/wx-model.js";
 
 const OUT_DIR = path.resolve("data/generated/wx");
 const MODEL = "gfs_seamless";
 const FORECAST_DAYS = 9; // UTC today .. +8 covers local today .. +7 across the US
-const CHUNK = 100;
 const BASE = "https://api.open-meteo.com/v1/forecast";
+
+// Open-Meteo's free tier allows about 600 calls a minute, 5,000 an hour and 10,000 a day, and counts a location with
+// more than 10 variables as several calls (33 variables: about 3.3). A full run is ~1,300 locations, so it is paced
+// to stay under the per-minute limit, and a refusal (HTTP 429, often caused by others sharing GitHub's runner
+// addresses) is waited out instead of failing the build.
+const CHUNK = 50;
+const LOCATIONS_PER_MINUTE = 150;
+const WAIT_MINUTES = [1, 2, 3, 5, 8, 10, 10, 10]; // after each refusal of the same batch: ~49 minutes in all
+
+/**
+ * What to do after Open-Meteo refuses a batch: wait and try again, or give up.
+ * @returns {{waitMs:number}|{giveUp:string}}
+ */
+export function afterRefusal(status, body, attempt) {
+  let reason = String(body || "").slice(0, 200);
+  try {
+    reason = JSON.parse(body).reason || reason;
+  } catch {
+    // not JSON: keep the text
+  }
+  const what = `HTTP ${status}${reason ? `: ${reason}` : ""}`;
+  if (status !== 429 && status < 500) return { giveUp: what };
+  if (/daily/i.test(reason)) return { giveUp: `${what} (the daily limit resets at midnight UTC; waiting would not help)` };
+  if (attempt >= WAIT_MINUTES.length) return { giveUp: `${what} (still refused after ${WAIT_MINUTES.reduce((a, b) => a + b, 0)} minutes of waiting)` };
+  return { waitMs: WAIT_MINUTES[attempt] * 60000, what };
+}
 
 async function fetchChunk(points) {
   const url =
@@ -30,20 +55,39 @@ async function fetchChunk(points) {
     `&longitude=${points.map((p) => p.lon.toFixed(4)).join(",")}` +
     `&hourly=${hourlyVariables().join(",")}&models=${MODEL}&forecast_days=${FORECAST_DAYS}` +
     `&timezone=GMT&cell_selection=nearest`;
-  const data = await fetchJsonWithRetry(url, {}, { retries: 5, baseDelayMs: 4000 });
-  const arr = Array.isArray(data) ? data : [data];
-  if (arr.length !== points.length) throw new Error(`Open-Meteo returned ${arr.length} locations for ${points.length} points`);
-  return arr;
+  for (let attempt = 0; ; attempt++) {
+    let res;
+    try {
+      res = await fetch(url);
+    } catch (err) {
+      const plan = afterRefusal(503, `network error: ${err.message}`, attempt);
+      if (plan.giveUp) throw new Error(`Open-Meteo: ${plan.giveUp}`);
+      console.log(`  ${plan.what}; trying again in ${plan.waitMs / 60000} min`);
+      await sleep(plan.waitMs);
+      continue;
+    }
+    if (res.ok) {
+      const data = await res.json();
+      const arr = Array.isArray(data) ? data : [data];
+      if (arr.length !== points.length) throw new Error(`Open-Meteo returned ${arr.length} locations for ${points.length} points`);
+      return arr;
+    }
+    const plan = afterRefusal(res.status, await res.text().catch(() => ""), attempt);
+    if (plan.giveUp) throw new Error(`Open-Meteo: ${plan.giveUp}`);
+    console.log(`  Open-Meteo refused (${plan.what}); trying the same batch again in ${plan.waitMs / 60000} min`);
+    await sleep(plan.waitMs);
+  }
 }
 
 async function fetchAll(points) {
   const out = [];
+  const perChunkMs = (CHUNK / LOCATIONS_PER_MINUTE) * 60000;
   for (let i = 0; i < points.length; i += CHUNK) {
+    const started = Date.now();
     out.push(...(await fetchChunk(points.slice(i, i + CHUNK))));
-    process.stdout.write(`  ${Math.min(i + CHUNK, points.length)}/${points.length}\r`);
-    await sleep(1500);
+    console.log(`  ${Math.min(i + CHUNK, points.length)}/${points.length}`);
+    if (i + CHUNK < points.length) await sleep(Math.max(0, perChunkMs - (Date.now() - started)));
   }
-  process.stdout.write("\n");
   return out;
 }
 
@@ -83,7 +127,9 @@ async function main() {
   console.log(`Wrote ${files.index.steps.length} steps over ${files.index.dates.length} dates to ${OUT_DIR}`);
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
