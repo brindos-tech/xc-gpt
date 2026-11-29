@@ -6,7 +6,9 @@ name: Refresh weather
 # 3-hourly forecast files would bloat history — it is force-published as a
 # single commit on the `wx-data` branch, which deploy-pages.yml folds into the
 # site at deploy time. A finished run triggers a deploy.
-# It is started by refresh-wx-schedule.yml (every 3 hours, only when the published forecast is old) or by hand; see there.
+# It is started when the published forecast is 9+ hours old: by the TFR job (scripts/start-overdue.sh, every 15 minutes
+# from an outside timer, at most one try an hour), with refresh-wx-schedule.yml as the fallback, or by hand.
+# Open-Meteo's free tier is rate limited: scripts/fetch-wx.js paces its requests and waits out refusals (up to ~50 min).
 on:
   workflow_dispatch: {}
 

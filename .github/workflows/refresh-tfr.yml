@@ -16,9 +16,12 @@ on:
 
 permissions:
   contents: write
+  actions: write # to start an overdue forecast or NOTAM build (scripts/start-overdue.sh)
 
+# its own group: a forecast build can take most of an hour when Open-Meteo is busy, and TFRs must not wait behind it
+# (publishing is safe beside the other jobs: scripts/publish-wx-file.sh)
 concurrency:
-  group: refresh-wx
+  group: refresh-tfr
   cancel-in-progress: false
 
 jobs:
@@ -30,6 +33,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Start an overdue forecast or NOTAM build
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: git fetch -q --depth=1 origin wx-data && scripts/start-overdue.sh
 
       - name: Is the published file already fresh?
         id: fresh
