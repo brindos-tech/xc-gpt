@@ -1,26 +1,26 @@
 {
-  "buildId": "build-1795966824922",
-  "buildAt": "2026-11-29T15:40:24.922Z",
-  "eventCount": 26401,
+  "buildId": "build-1795969975427",
+  "buildAt": "2026-11-29T16:32:55.427Z",
+  "eventCount": 26449,
   "sources": {
     "ticketmaster": {
       "status": "ok",
-      "lastSuccess": "2026-11-29T15:40:24.922Z",
+      "lastSuccess": "2026-11-29T16:32:55.427Z",
       "droppedForUnknownPlace": 126
     },
     "seatgeek": {
       "status": "ok",
-      "lastSuccess": "2026-11-29T15:40:24.922Z",
+      "lastSuccess": "2026-11-29T16:32:55.427Z",
       "events": 19752
     },
     "spotify": {
       "status": "ok",
-      "lastSuccess": "2026-11-22T15:11:12.497Z",
+      "lastSuccess": "2026-11-29T16:08:34.471Z",
       "message": "Synced 50 top artists."
     },
     "recurring": {
       "status": "ok",
-      "lastSuccess": "2026-11-29T15:40:24.922Z"
+      "lastSuccess": "2026-11-29T16:32:55.427Z"
     }
   },
   "pr": {
@@ -28,55 +28,43 @@
     "fromCuratedList": 39
   },
   "dedupe": {
-    "merges": 26209,
+    "merges": 26163,
     "addOnListingsDropped": 342
   },
   "linkHealth": {
-    "https://boxoffice.mesaartscenter.com/Online/default.asp?BOset::WScontent::SearchCriteria::search_criteria=FabFour&BOparam::WScontent::search::article_search_id=DA4E69F1-5755-40D6-960A-C4D995733613&doWork::WScontent::search=1": {
-      "ok": false,
-      "status": null,
-      "error": "fetch failed",
-      "checkedAt": "2026-11-22T15:41:08.968Z"
-    },
-    "https://boxoffice.mesaartscenter.com/Online/default.asp?BOset::WScontent::SearchCriteria::search_criteria=NurseJohn&BOparam::WScontent::search::article_search_id=DA4E69F1-5755-40D6-960A-C4D995733613&doWork::WScontent::search=1": {
-      "ok": false,
-      "status": null,
-      "error": "fetch failed",
-      "checkedAt": "2026-11-22T15:41:08.970Z"
-    },
     "https://www.drphillipscenter.org/show/cann-presents-yacht-rock-revue-cn81?_gl=1*gtv0ud*_up*MQ..*_gs*MQ..&gclid=Cj0KCQjwlNPVBhCMARIsAPZ5RqhutUVVBXpWVDefy3PlkpIm5d4tqruNejfmDA2wHfdJ5Qwa5BylCMsaAgasEALw_wcB&gclsrc=aw.ds&gbraid=0AAAAAD9zq3tw02hIt3ME9oZ5f": {
       "ok": false,
       "status": null,
       "error": "fetch failed",
-      "checkedAt": "2026-11-22T15:41:08.970Z"
+      "checkedAt": "2026-11-29T16:44:18.785Z"
     },
     "https://www.blackhillsstockshow.com": {
       "ok": false,
       "status": null,
       "error": "fetch failed",
-      "checkedAt": "2026-11-22T15:41:08.970Z"
-    },
-    "https://boxoffice.mesaartscenter.com/Online/default.asp?BOset::WScontent::SearchCriteria::search_criteria=AndreaGibson&BOparam::WScontent::search::article_search_id=DA4E69F1-5755-40D6-960A-C4D995733613&doWork::WScontent::search=1": {
-      "ok": false,
-      "status": null,
-      "error": "fetch failed",
-      "checkedAt": "2026-11-22T15:41:08.970Z"
+      "checkedAt": "2026-11-29T16:44:18.785Z"
     },
     "https://www.turntableindy.com/events/myspace-nite-02-13-2027-indianapoli": {
       "ok": false,
       "status": 404,
-      "checkedAt": "2026-11-22T15:41:08.970Z"
+      "checkedAt": "2026-11-29T16:44:18.785Z"
+    },
+    "https://www.drphillipscenter.org/show/lewis-black-rc67": {
+      "ok": false,
+      "status": null,
+      "error": "fetch failed",
+      "checkedAt": "2026-11-29T16:44:18.786Z"
     },
     "https://usairandseashow.com": {
       "ok": false,
       "status": null,
       "error": "fetch failed",
-      "checkedAt": "2026-11-22T15:41:08.971Z"
+      "checkedAt": "2026-11-29T16:44:18.786Z"
     },
     "https://www.chicago.gov/city/en/depts/dca/supp_info/air_and_watershow.html": {
       "ok": false,
       "status": 404,
-      "checkedAt": "2026-11-22T15:41:08.971Z"
+      "checkedAt": "2026-11-29T16:44:18.786Z"
     }
   }
 }
