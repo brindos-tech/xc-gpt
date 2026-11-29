@@ -46,25 +46,9 @@ jobs:
         run: node scripts/fetch-tfr.js
 
       - name: Publish to wx-data
-        run: |
-          set -e
-          # files with their own workflows (NOTAMs) and the last good TFRs (if the fetch above failed) are carried
-          # over so this replace does not drop them
-          git fetch --depth=1 origin wx-data || true
-          for f in notams.json tfr.json; do
-            if [ ! -f "data/generated/wx/$f" ] && git show "FETCH_HEAD:wx/$f" > "/tmp/$f" 2>/dev/null; then cp "/tmp/$f" "data/generated/wx/$f"; echo "kept the previous $f"; fi
-          done
-          tmp="$(mktemp -d)"
-          cp -r data/generated/wx "$tmp/wx"
-          git config user.name "xc-gpt-bot"
-          git config user.email "actions@users.noreply.github.com"
-          git checkout --orphan wx-data-tmp
-          git rm -rf -q .
-          cp -r "$tmp/wx" wx
-          git add wx
-          git commit -q -m "weather data $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          git push --force origin HEAD:wx-data
-          du -sh wx
+        # replaces the branch, carrying over the published NOTAMs (and TFRs, if the fetch above failed); safe beside the
+        # NOTAM and TFR jobs: it only replaces the branch it read (scripts/publish-wx-dir.sh)
+        run: scripts/publish-wx-dir.sh data/generated/wx "weather data $(date -u +%Y-%m-%dT%H:%M:%SZ)" notams.json tfr.json
 
       # A finished run of this workflow only triggers the site deploy (deploy-pages.yml, workflow_run) when GitHub's own
       # scheduler started it; a run started by refresh-wx-schedule.yml or by hand does not, so the site kept the forecast of

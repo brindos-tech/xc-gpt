@@ -30,7 +30,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: refresh-wx
+  group: refresh-notams # its own queue: every job publishing to wx-data does so safely (scripts/publish-wx-*.sh)
   cancel-in-progress: false
 
 jobs:
@@ -76,22 +76,7 @@ jobs:
       - name: Publish to wx-data
         if: ${{ !inputs.probe && vars.FAA_NMS_LIVE == 'true' }}
         run: |
-          set -e
           if [ ! -f data/generated/wx/notams.json ]; then echo "no NOTAM file (no credentials?), nothing to publish"; exit 0; fi
-          tmp="$(mktemp -d)"
-          cp data/generated/wx/notams.json "$tmp/notams.json"
-          git config user.name "xc-gpt-bot"
-          git config user.email "actions@users.noreply.github.com"
-          # keep the forecast and TFR files that are already on wx-data, if any
-          if git fetch --depth=1 origin wx-data; then
-            git checkout --orphan wx-data-tmp FETCH_HEAD
-          else
-            git checkout --orphan wx-data-tmp
-            git rm -rf -q .
-            mkdir wx
-          fi
-          mkdir -p wx
-          cp "$tmp/notams.json" wx/notams.json
-          git add wx
-          git commit -q -m "notam data $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          git push --force origin HEAD:wx-data
+          # only replaces the branch it read, so a forecast or TFR publish at the same moment is never lost (and never
+          # puts back an older NOTAM file, which would let the next run pull again inside the FAA's 24 hours)
+          scripts/publish-wx-file.sh data/generated/wx/notams.json "notam data $(date -u +%Y-%m-%dT%H:%M:%SZ)"
