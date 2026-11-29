@@ -1,17 +1,17 @@
 {
-  "buildId": "build-1795880283491",
-  "buildAt": "2026-11-28T15:38:03.491Z",
-  "eventCount": 26625,
+  "buildId": "build-1795966824922",
+  "buildAt": "2026-11-29T15:40:24.922Z",
+  "eventCount": 26401,
   "sources": {
     "ticketmaster": {
       "status": "ok",
-      "lastSuccess": "2026-11-28T15:38:03.491Z",
-      "droppedForUnknownPlace": 127
+      "lastSuccess": "2026-11-29T15:40:24.922Z",
+      "droppedForUnknownPlace": 126
     },
     "seatgeek": {
       "status": "ok",
-      "lastSuccess": "2026-11-28T15:38:03.491Z",
-      "events": 19786
+      "lastSuccess": "2026-11-29T15:40:24.922Z",
+      "events": 19752
     },
     "spotify": {
       "status": "ok",
@@ -20,16 +20,16 @@
     },
     "recurring": {
       "status": "ok",
-      "lastSuccess": "2026-11-28T15:38:03.491Z"
+      "lastSuccess": "2026-11-29T15:40:24.922Z"
     }
   },
   "pr": {
-    "tagged": 78,
+    "tagged": 75,
     "fromCuratedList": 39
   },
   "dedupe": {
-    "merges": 26365,
-    "addOnListingsDropped": 345
+    "merges": 26209,
+    "addOnListingsDropped": 342
   },
   "linkHealth": {
     "https://boxoffice.mesaartscenter.com/Online/default.asp?BOset::WScontent::SearchCriteria::search_criteria=FabFour&BOparam::WScontent::search::article_search_id=DA4E69F1-5755-40D6-960A-C4D995733613&doWork::WScontent::search=1": {
