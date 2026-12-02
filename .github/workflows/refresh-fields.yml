@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  issues: write # the site-tests step opens an issue when new data is held back
 
 concurrency:
   group: refresh-data
@@ -51,6 +52,15 @@ jobs:
       - name: Airspace layers
         if: ${{ !inputs.probe && steps.current.outputs.current != 'true' }}
         run: node scripts/fetch-airspace.js
+
+      # test the site with the new data before committing it: data that breaks a test is held back here instead of
+      # reaching main, where it would fail every deploy's test gate and freeze the site
+      - name: Site tests with the new data
+        if: ${{ !inputs.probe && steps.current.outputs.current != 'true' }}
+        uses: ./.github/actions/site-tests
+        with:
+          token: ${{ github.token }}
+          what: the field facts and airspace refresh
 
       - name: Commit if changed
         if: ${{ !inputs.probe && steps.current.outputs.current != 'true' }}

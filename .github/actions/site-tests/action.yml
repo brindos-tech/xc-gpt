@@ -1,0 +1,46 @@
+name: Site tests with the new data
+description: >
+  Runs the unit and browser tests against the working tree, so freshly generated data is tested before it is
+  committed. Bad data (or data a test cannot handle) is held back instead of reaching main, where it would fail
+  every deploy's test gate and freeze the site (as on 11-30, when an ended festival vanished from the events).
+  On failure it opens (or adds to) a "data-refresh" issue, so the owner is e-mailed.
+inputs:
+  token:
+    description: GitHub token with issues:write
+    required: true
+  what:
+    description: Which refresh this is, for the issue title
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Install
+      shell: bash
+      run: npm ci --no-audit --no-fund
+    - name: Unit tests
+      shell: bash
+      run: npm run test:unit
+    - name: Install Chromium
+      shell: bash
+      run: npx playwright install --with-deps chromium
+    - name: Browser tests
+      shell: bash
+      run: npm run test:e2e
+    - name: Report held-back data
+      if: failure()
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        TITLE: "${{ inputs.what }}: new data held back (site tests failed)"
+      run: |
+        run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+        body="The ${{ inputs.what }} built new data, but the site's tests failed with it, so it was not committed and the site keeps the last good data. Nothing reaches the site until this is fixed (the next run tries again).
+
+        Failed run: $run_url"
+        num="$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&labels=data-refresh&per_page=100" --jq "[.[] | select(.title == env.TITLE)][0].number // empty")"
+        if [ -n "$num" ]; then
+          gh api "repos/$GITHUB_REPOSITORY/issues/$num/comments" -f body="Failed again: $run_url" >/dev/null
+        else
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="$body" -f "labels[]=data-refresh" >/dev/null
+        fi
+        echo "::error::$TITLE"
