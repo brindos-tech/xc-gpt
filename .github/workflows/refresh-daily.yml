@@ -54,6 +54,14 @@ jobs:
       # meta.json is written unconditionally by merge.js above (even on a
       # no-op day) so this step always has something to commit — that keeps
       # GitHub from auto-disabling this schedule after 60 days of inactivity.
+      # test the site with the new data before committing it: data that breaks a test is held back here instead of
+      # reaching main, where it would fail every deploy's test gate and freeze the site
+      - name: Site tests with the new data
+        uses: ./.github/actions/site-tests
+        with:
+          token: ${{ github.token }}
+          what: the daily data refresh
+
       - name: Commit if changed
         if: success()
         run: |
