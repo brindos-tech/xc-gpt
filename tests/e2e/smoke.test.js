@@ -867,10 +867,20 @@ test("event feeds: hostile titles, notes and links are shown as text and never r
       p.route(/generated\/events\.json/, async (route) => {
         const res = await route.fetch();
         const events = await res.json();
-        const ev = events.find((e) => e.id === "rec-texas-renaissance-festival-2026");
-        ev.title = `Fest &lt;img src=x onerror="window.__xss=1"&gt;`;
-        ev.url = "javascript:window.__xss=2";
-        ev.pr = `<img src=x onerror="window.__xss=3">`;
+        // a made-up event of our own (a real one ends and leaves the data, which broke this test once)
+        const day = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+        events.push({
+          id: "test-hostile-event",
+          title: `Fest &lt;img src=x onerror="window.__xss=1"&gt;`,
+          start: day,
+          end: day,
+          placeId: "houston-tx",
+          category: "festival",
+          scale: "flagship",
+          confidence: "confirmed",
+          url: "javascript:window.__xss=2",
+          pr: `<img src=x onerror="window.__xss=3">`,
+        });
         await route.fulfill({ json: events });
       }),
   });
