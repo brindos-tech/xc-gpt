@@ -1,26 +1,26 @@
 {
-  "buildId": "build-1796572116307",
-  "buildAt": "2026-12-06T15:48:36.307Z",
-  "eventCount": 26567,
+  "buildId": "build-1796575255906",
+  "buildAt": "2026-12-06T16:40:55.906Z",
+  "eventCount": 26550,
   "sources": {
     "ticketmaster": {
       "status": "ok",
-      "lastSuccess": "2026-12-06T15:48:36.307Z",
+      "lastSuccess": "2026-12-06T16:40:55.907Z",
       "droppedForUnknownPlace": 126
     },
     "seatgeek": {
       "status": "ok",
-      "lastSuccess": "2026-12-06T15:48:36.307Z",
-      "events": 19706
+      "lastSuccess": "2026-12-06T16:40:55.907Z",
+      "events": 19707
     },
     "spotify": {
       "status": "ok",
-      "lastSuccess": "2026-11-29T16:08:34.471Z",
+      "lastSuccess": "2026-12-06T16:16:26.645Z",
       "message": "Synced 50 top artists."
     },
     "recurring": {
       "status": "ok",
-      "lastSuccess": "2026-12-06T15:48:36.307Z"
+      "lastSuccess": "2026-12-06T16:40:55.907Z"
     }
   },
   "pr": {
@@ -28,43 +28,43 @@
     "fromCuratedList": 41
   },
   "dedupe": {
-    "merges": 25851,
-    "addOnListingsDropped": 329
+    "merges": 25825,
+    "addOnListingsDropped": 328
   },
   "linkHealth": {
     "https://www.drphillipscenter.org/show/cann-presents-yacht-rock-revue-cn81?_gl=1*gtv0ud*_up*MQ..*_gs*MQ..&gclid=Cj0KCQjwlNPVBhCMARIsAPZ5RqhutUVVBXpWVDefy3PlkpIm5d4tqruNejfmDA2wHfdJ5Qwa5BylCMsaAgasEALw_wcB&gclsrc=aw.ds&gbraid=0AAAAAD9zq3tw02hIt3ME9oZ5f": {
       "ok": false,
       "status": null,
       "error": "fetch failed",
-      "checkedAt": "2026-11-29T16:44:18.785Z"
+      "checkedAt": "2026-12-06T16:44:24.530Z"
     },
     "https://www.blackhillsstockshow.com": {
       "ok": false,
       "status": null,
       "error": "fetch failed",
-      "checkedAt": "2026-11-29T16:44:18.785Z"
+      "checkedAt": "2026-12-06T16:44:24.530Z"
     },
     "https://www.turntableindy.com/events/myspace-nite-02-13-2027-indianapoli": {
       "ok": false,
       "status": 404,
-      "checkedAt": "2026-11-29T16:44:18.785Z"
+      "checkedAt": "2026-12-06T16:44:24.530Z"
     },
-    "https://www.drphillipscenter.org/show/lewis-black-rc67": {
+    "http://https:/themonument.evenue.net/events/BJS": {
       "ok": false,
       "status": null,
       "error": "fetch failed",
-      "checkedAt": "2026-11-29T16:44:18.786Z"
+      "checkedAt": "2026-12-06T16:44:24.531Z"
     },
     "https://usairandseashow.com": {
       "ok": false,
       "status": null,
       "error": "fetch failed",
-      "checkedAt": "2026-11-29T16:44:18.786Z"
+      "checkedAt": "2026-12-06T16:44:24.531Z"
     },
     "https://www.chicago.gov/city/en/depts/dca/supp_info/air_and_watershow.html": {
       "ok": false,
       "status": 404,
-      "checkedAt": "2026-11-29T16:44:18.786Z"
+      "checkedAt": "2026-12-06T16:44:24.531Z"
     }
   }
 }
