@@ -103,19 +103,20 @@ test("welcome screen: shown to first-time visitors, explains the pieces, remembe
 test("the site is called XC Scanner everywhere a person looks, with its tagline and an independence note", async () => {
   const { page, context, errors } = await openPage(undefined, { welcome: true });
   try {
-    assert.equal(await page.title(), "XC Scanner | Cross-country awareness");
+    assert.equal(await page.title(), "XC Scanner | Cross-country travel planning");
     assert.match(await page.textContent(".app-header h1"), /^XC Scanner/);
     assert.equal(await page.locator(".app-header .tagline").isVisible(), true, "the tagline is under the name");
     assert.equal((await page.textContent(".app-header .tagline")).trim(), "Off-station awareness for cross-country flying");
     assert.equal(await page.getAttribute('meta[name="apple-mobile-web-app-title"]', "content"), "XC Scanner");
     const description = await page.getAttribute('meta[name="description"]', "content");
-    assert.match(description, /^XC Scanner is a free aviation weather and flight-planning information website/);
+    assert.match(description, /^XC Scanner is a free travel planning aid for military aircrews going cross-country/);
     assert.match(description, /nothing to download or install/, "web filters read this: it is a reference site, not software");
     // the same plain description for readers that do not run scripts (web filters' categorizers), invisible otherwise
     const noscript = await page.evaluate(() => document.querySelector("noscript")?.textContent || "");
-    assert.match(noscript, /aviation weather and flight-planning information website for military aircrews/);
+    assert.match(noscript, /travel planning aid for military aircrews taking cross-country trips/);
     assert.match(noscript, /no software to download or install/);
-    assert.match(noscript, /forecast weather maps/, "the weather comes first, as it is the main thing the site shows");
+    assert.match(noscript, /Travel and lodging: FBO names, hours and phone numbers, fuel, hotels/, "what it is for: planning the trip");
+    assert.match(await page.textContent("#welcome .welcome-head"), /A travel planning aid for cross-country trips/, "the home page says so too");
     const welcome = await page.textContent("#welcome");
     assert.match(welcome, /Welcome to XC Scanner/);
     assert.match(welcome, /Off-station awareness for cross-country flying(?!\.)/, "the slogan has no full stop");
