@@ -1,17 +1,17 @@
 {
-  "buildId": "build-1796670584294",
-  "buildAt": "2026-12-07T19:09:44.294Z",
-  "eventCount": 26441,
+  "buildId": "build-1796753754073",
+  "buildAt": "2026-12-08T18:15:54.073Z",
+  "eventCount": 26650,
   "sources": {
     "ticketmaster": {
       "status": "ok",
-      "lastSuccess": "2026-12-07T19:09:44.294Z",
+      "lastSuccess": "2026-12-08T18:15:54.073Z",
       "droppedForUnknownPlace": 133
     },
     "seatgeek": {
       "status": "ok",
-      "lastSuccess": "2026-12-07T19:09:44.294Z",
-      "events": 19732
+      "lastSuccess": "2026-12-08T18:15:54.073Z",
+      "events": 19841
     },
     "spotify": {
       "status": "ok",
@@ -20,16 +20,16 @@
     },
     "recurring": {
       "status": "ok",
-      "lastSuccess": "2026-12-07T19:09:44.294Z"
+      "lastSuccess": "2026-12-08T18:15:54.073Z"
     }
   },
   "pr": {
-    "tagged": 85,
-    "fromCuratedList": 41
+    "tagged": 86,
+    "fromCuratedList": 42
   },
   "dedupe": {
-    "merges": 26132,
-    "addOnListingsDropped": 330
+    "merges": 26374,
+    "addOnListingsDropped": 334
   },
   "linkHealth": {
     "https://www.drphillipscenter.org/show/cann-presents-yacht-rock-revue-cn81?_gl=1*gtv0ud*_up*MQ..*_gs*MQ..&gclid=Cj0KCQjwlNPVBhCMARIsAPZ5RqhutUVVBXpWVDefy3PlkpIm5d4tqruNejfmDA2wHfdJ5Qwa5BylCMsaAgasEALw_wcB&gclsrc=aw.ds&gbraid=0AAAAAD9zq3tw02hIt3ME9oZ5f": {
