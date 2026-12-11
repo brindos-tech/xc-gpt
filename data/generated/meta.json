@@ -1,17 +1,17 @@
 {
-  "buildId": "build-1796942032667",
-  "buildAt": "2026-12-10T22:33:52.667Z",
-  "eventCount": 26902,
+  "buildId": "build-1797031512901",
+  "buildAt": "2026-12-11T23:25:12.901Z",
+  "eventCount": 26965,
   "sources": {
     "ticketmaster": {
       "status": "ok",
-      "lastSuccess": "2026-12-10T22:33:52.667Z",
-      "droppedForUnknownPlace": 134
+      "lastSuccess": "2026-12-11T23:25:12.901Z",
+      "droppedForUnknownPlace": 135
     },
     "seatgeek": {
       "status": "ok",
-      "lastSuccess": "2026-12-10T22:33:52.667Z",
-      "events": 19840
+      "lastSuccess": "2026-12-11T23:25:12.901Z",
+      "events": 19807
     },
     "spotify": {
       "status": "ok",
@@ -20,15 +20,15 @@
     },
     "recurring": {
       "status": "ok",
-      "lastSuccess": "2026-12-10T22:33:52.667Z"
+      "lastSuccess": "2026-12-11T23:25:12.901Z"
     }
   },
   "pr": {
-    "tagged": 87,
+    "tagged": 86,
     "fromCuratedList": 43
   },
   "dedupe": {
-    "merges": 26119,
+    "merges": 25964,
     "addOnListingsDropped": 340
   },
   "linkHealth": {
