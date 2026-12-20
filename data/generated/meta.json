@@ -1,26 +1,26 @@
 {
-  "buildId": "build-1797768688359",
-  "buildAt": "2026-12-20T12:11:28.359Z",
-  "eventCount": 27329,
+  "buildId": "build-1797773628113",
+  "buildAt": "2026-12-20T13:33:48.113Z",
+  "eventCount": 27409,
   "sources": {
     "ticketmaster": {
       "status": "ok",
-      "lastSuccess": "2026-12-20T12:11:28.359Z",
-      "droppedForUnknownPlace": 152
+      "lastSuccess": "2026-12-20T13:33:48.114Z",
+      "droppedForUnknownPlace": 150
     },
     "seatgeek": {
       "status": "ok",
-      "lastSuccess": "2026-12-20T12:11:28.359Z",
-      "events": 19616
+      "lastSuccess": "2026-12-20T13:33:48.114Z",
+      "events": 19632
     },
     "spotify": {
       "status": "ok",
-      "lastSuccess": "2026-12-13T22:44:09.689Z",
+      "lastSuccess": "2026-12-20T13:09:13.976Z",
       "message": "Synced 50 top artists."
     },
     "recurring": {
       "status": "ok",
-      "lastSuccess": "2026-12-20T12:11:28.359Z"
+      "lastSuccess": "2026-12-20T13:33:48.114Z"
     }
   },
   "pr": {
@@ -28,7 +28,7 @@
     "fromCuratedList": 45
   },
   "dedupe": {
-    "merges": 25427,
+    "merges": 25428,
     "addOnListingsDropped": 323
   },
   "linkHealth": {
@@ -36,35 +36,47 @@
       "ok": false,
       "status": null,
       "error": "fetch failed",
-      "checkedAt": "2026-12-13T23:11:04.469Z"
+      "checkedAt": "2026-12-20T13:43:45.149Z"
     },
     "https://www.blackhillsstockshow.com": {
       "ok": false,
       "status": null,
       "error": "fetch failed",
-      "checkedAt": "2026-12-13T23:11:04.469Z"
+      "checkedAt": "2026-12-20T13:43:45.149Z"
     },
     "https://www.turntableindy.com/events/myspace-nite-02-13-2027-indianapoli": {
       "ok": false,
       "status": 404,
-      "checkedAt": "2026-12-13T23:11:04.470Z"
+      "checkedAt": "2026-12-20T13:43:45.149Z"
+    },
+    "https://www.drphillipscenter.org/show/lewis-black-rc67": {
+      "ok": false,
+      "status": null,
+      "error": "fetch failed",
+      "checkedAt": "2026-12-20T13:43:45.149Z"
     },
     "http://https:/themonument.evenue.net/events/BJS": {
       "ok": false,
       "status": null,
       "error": "fetch failed",
-      "checkedAt": "2026-12-13T23:11:04.470Z"
+      "checkedAt": "2026-12-20T13:43:45.150Z"
     },
     "https://usairandseashow.com": {
       "ok": false,
       "status": null,
       "error": "fetch failed",
-      "checkedAt": "2026-12-13T23:11:04.470Z"
+      "checkedAt": "2026-12-20T13:43:45.150Z"
     },
     "https://www.chicago.gov/city/en/depts/dca/supp_info/air_and_watershow.html": {
       "ok": false,
       "status": 404,
-      "checkedAt": "2026-12-13T23:11:04.470Z"
+      "checkedAt": "2026-12-20T13:43:45.150Z"
+    },
+    "https://www.scotfest.com": {
+      "ok": false,
+      "status": null,
+      "error": "fetch failed",
+      "checkedAt": "2026-12-20T13:43:45.150Z"
     }
   }
 }
