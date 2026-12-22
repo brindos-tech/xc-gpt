@@ -702,3 +702,4 @@ input.trip-to:focus-visible, select.trip-from:focus-visible, .trip-take input:fo
 .fp-flag.info-muted { color: var(--muted); }
 .trip-wind { margin-top: 2px; }
 .lg-shut { display: inline-block; width: 13px; margin-right: 5px; text-align: center; font-weight: 800; }
+.trip-alts { margin: 3px 0 0 24px; }

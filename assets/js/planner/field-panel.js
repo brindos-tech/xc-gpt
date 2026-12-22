@@ -10,6 +10,7 @@ import { airspaceRows, typeName } from "./airspace.js";
 import { esc } from "./html.js";
 import { ageHours, ageText } from "./data-age.js";
 import { closuresHtml } from "./closures.js";
+import { windCode } from "./landing.js";
 import { toDateKey } from "../format.js";
 import { sunTimes, fieldTimeZone, clock, zoneAbbr, minutesOfDay } from "./sun.js";
 import { hoursForDay, fmtMin } from "./hours.js";
@@ -86,14 +87,15 @@ function sunHoursHtml(f, tripDate) {
 function forecastHtml(rows, tripDate) {
   if (!rows) return "";
   const day = tripDate.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  const wind = rows.some((r) => windCode(r));
   const iceFlag = (r) => [r.lice ? `low ${ICE_LABELS[r.lice]}` : "", r.hice ? `high ${ICE_LABELS[r.hice]}` : ""].filter(Boolean).join(", ") || "—";
   return `<div class="fp-wx">
     <h5>Forecast at the field · ${esc(day)}</h5>
     <div class="fp-wx-scroll"><table class="fp-wx-table">
-      <thead><tr><th>Local</th><th>Cat</th><th>Ceiling</th><th>Vis</th><th>Icing</th><th>TS</th><th>Precip</th><th>°F</th></tr></thead>
+      <thead><tr><th>Local</th><th>Cat</th>${wind ? `<th title="Surface wind: degrees true, knots, gusts">Wind</th>` : ""}<th>Ceiling</th><th>Vis</th><th>Icing</th><th>TS</th><th>Precip</th><th>°F</th></tr></thead>
       <tbody>${rows
         .map(
-          (r) => `<tr><td>${esc(r.time)}</td><td><b style="color:${CAT_COLORS[r.cat]}">${CAT_NAMES[r.cat]}</b></td><td>${esc(ceilingText(r.ceil))}</td><td>${esc(visText(r.vis))}</td><td>${esc(iceFlag(r))}</td><td>${r.thun ? esc(THUN_LABELS[r.thun]) : "—"}</td><td>${esc(precipText(r.prec))}</td><td>${r.tF ?? "—"}</td></tr>`
+          (r) => `<tr><td>${esc(r.time)}</td><td><b style="color:${CAT_COLORS[r.cat]}">${CAT_NAMES[r.cat]}</b></td>${wind ? `<td>${esc(windCode(r) || "—")}</td>` : ""}<td>${esc(ceilingText(r.ceil))}</td><td>${esc(visText(r.vis))}</td><td>${esc(iceFlag(r))}</td><td>${r.thun ? esc(THUN_LABELS[r.thun]) : "—"}</td><td>${esc(precipText(r.prec))}</td><td>${r.tF ?? "—"}</td></tr>`
         )
         .join("")}</tbody>
     </table></div>

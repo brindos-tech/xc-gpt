@@ -129,7 +129,7 @@ export function createWxData(loadJson) {
     const f = fieldFile?.fields?.[code];
     const n = fieldFile?.steps?.indexOf(step);
     if (!f || n == null || n < 0) return null;
-    return { lice: f.lice[n], hice: f.hice[n], ceil: f.ceil[n], vis: f.vis[n], prec: f.prec[n], thun: f.thun[n], tF: f.tF[n] };
+    return { lice: f.lice[n], hice: f.hice[n], ceil: f.ceil[n], vis: f.vis[n], prec: f.prec[n], thun: f.thun[n], tF: f.tF[n], wd: f.wd?.[n] ?? null, ws: f.ws?.[n] ?? null, wg: f.wg?.[n] ?? null };
   }
 
   return {

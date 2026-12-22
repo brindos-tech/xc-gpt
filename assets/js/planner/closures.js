@@ -15,9 +15,9 @@ const usable = (field) => field?.runways ?? (field?.runway ? [field.runway] : []
  * @param {object} [field]    for its runway list
  * @param {Date} from
  * @param {Date} [to]
- * @returns {{level:"closed"|"partial"|null, why:string, items:{n:object, kind:string, matters:boolean}[]}}
+ * @returns {{shut:Set<string>, level:"closed"|"partial"|null, why:string, items:{n:object, kind:string, matters:boolean}[]}}
  *   closed: shut for the whole window (the airport, or every runway a T-6 could use). partial: a usable runway is closed,
- *   there is no fuel, or the airport is closed for part of the window. Restrictions are listed but do not set a level.
+ *   there is no fuel, or the airport is closed for part of the window. shut: runway ends closed throughout. Restrictions are listed but do not set a level.
  */
 export function closuresAt(code, file, field, from, to = from) {
   const runways = usable(field);
@@ -39,7 +39,7 @@ export function closuresAt(code, file, field, from, to = from) {
     level = "partial";
     why = [...new Set(items.filter((x) => x.matters && !x.kind.endsWith("restricted")).map((x) => x.kind.toLowerCase()))].join(", ");
   }
-  return { level, why, items };
+  return { level, why, items, shut };
 }
 
 /** The part of a day worth judging a field by: 08:00 to 18:00 on this computer's clock, or what is left of it today. */

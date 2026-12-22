@@ -40,12 +40,37 @@ export function longestRunway(rows) {
   return rwys[0] || null;
 }
 
+/**
+ * True heading of a runway's first-named end: the FAA's surveyed alignment, else the other end's reversed, else the runway
+ * number (magnetic, to the nearest ten) corrected by the airport's magnetic variation. null when none is known.
+ */
+export function trueHeading(rwyId, ends, varnEast) {
+  const [first, second] = rwyId.split("/");
+  const surveyed = (end) => {
+    const v = ends.find((e) => e.RWY_ID === rwyId && e.RWY_END_ID === end)?.TRUE_ALIGNMENT;
+    return v ? Number(v) : NaN;
+  };
+  const a = surveyed(first);
+  if (Number.isFinite(a)) return a % 360;
+  const b = surveyed(second);
+  if (Number.isFinite(b)) return (b + 180) % 360;
+  const n = parseInt(first, 10) * 10;
+  return Number.isFinite(n) && Number.isFinite(varnEast) ? (Math.round(n + varnEast) + 360) % 360 : null;
+}
+
+/** Degrees east (negative west) from an APT_BASE row; NaN when blank. */
+export const variationEast = (a) => (a.MAG_VARN ? Number(a.MAG_VARN) * (a.MAG_HEMIS === "W" ? -1 : 1) : NaN);
+
 /** Every non-helicopter runway at least minLen × minWidth feet, longest first (the crew card lists them all). */
-export function usableRunways(rows, minLen = 4000, minWidth = 75) {
+export function usableRunways(rows, minLen = 4000, minWidth = 75, ends = [], varnEast = NaN) {
   return rows
     .filter((r) => !/^H/.test(r.RWY_ID))
     .map((r) => ({ id: r.RWY_ID, len: Number(r.RWY_LEN) || 0, width: Number(r.RWY_WIDTH) || 0, surface: r.SURFACE_TYPE_CODE }))
     .filter((r) => r.len >= minLen && r.width >= minWidth)
+    .map((r) => {
+      const hdg = trueHeading(r.id, ends, varnEast);
+      return hdg == null ? r : { ...r, hdg };
+    })
     .sort((a, b) => b.len - a.len);
 }
 
@@ -171,7 +196,7 @@ async function main() {
       hangar: a.TRNS_STRG_HGR_FLAG === "Y",
       attendance: attendanceText(attBySite.get(a.SITE_NO) || []) || null,
       runway: longestRunway(rwyBySite.get(a.SITE_NO) || []),
-      runways: usableRunways(rwyBySite.get(a.SITE_NO) || []),
+      runways: usableRunways(rwyBySite.get(a.SITE_NO) || [], 4000, 75, endsBySite.get(a.SITE_NO) || [], variationEast(a)),
       artcc: artccOf(a),
       ...(a.TWR_TYPE_CODE && !/^NON/.test(a.TWR_TYPE_CODE) ? approachOf(atcByFaa.get(a.ARPT_ID)) : {}),
       rightTraffic: rightTrafficEnds(endsBySite.get(a.SITE_NO) || []),
@@ -180,6 +205,8 @@ async function main() {
     };
   }
 
+  const rw = Object.values(facts).flatMap((f) => f.runways);
+  console.log(`Runway headings: ${rw.filter((r) => "hdg" in r).length} of ${rw.length} (${rwyEnds.filter((e) => e.TRUE_ALIGNMENT).length} surveyed ends in the file${rwyEnds.length && !("TRUE_ALIGNMENT" in rwyEnds[0]) ? `; no TRUE_ALIGNMENT column: ${Object.keys(rwyEnds[0]).join(", ")}` : ""})`);
   await mkdir(path.dirname(OUT), { recursive: true });
   await writeFile(OUT, JSON.stringify({ builtAt: new Date().toISOString(), nasrCycle: cycle, perDiemYears: Object.keys(perDiem).map(Number), unmatched, facts }));
   console.log(`Wrote facts for ${Object.keys(facts).length} fields; ${unmatched.length} unmatched: ${unmatched.join(" ") || "none"}`);

@@ -12,6 +12,7 @@ import { createWxController } from "./planner/wx-controller.js";
 import { createTripPanel } from "./views/trip-panel.js";
 import { createWeekendsPage } from "./views/weekends-page.js";
 import { closuresAt, dayWindow } from "./planner/closures.js";
+import { landingInfo } from "./planner/landing.js";
 import { createReviewsPage } from "./views/reviews-page.js";
 import { crewCardHtml } from "./planner/crew-card.js";
 
@@ -90,6 +91,12 @@ async function boot() {
     })
     .catch(() => null);
 
+  // a field on the list, or a base that is not on it (its FAA facts carry position and runways)
+  const fieldFor = (code) => fieldsByCode.get(code) || (factsFile?.facts?.[code] && { code, ...factsFile.facts[code] }) || null;
+  /** Landing wind, crosswind and alternates for a scheduled leg: the same answer for the flight plan and the crew card. */
+  const landing = (leg) =>
+    landingInfo(leg, { forecastAt: (code, instant) => wx.forecastAt(code, instant), file: notamsFile, fieldFor, fields, pCodedOnly: store.getState().fieldSource === "p", limitKts: config.aircraft.crosswindWarnKts, wetLimitKts: config.aircraft.crosswindWarnWetKts, tas: config.aircraft.cruiseKts });
+
   /** Fill the print-only crew card for the current trip and open the print dialog. */
   function printCrewCard() {
     const state = store.getState();
@@ -115,6 +122,8 @@ async function boot() {
       stateTaxes: stateTax?.states,
       dataNotes,
       forecastAt: (code, instant) => wx.forecastAt(code, instant),
+      fieldFor,
+      landing,
       notams: notamsFile,
       notamsWanted: true,
     });
@@ -147,7 +156,7 @@ async function boot() {
 
   const weekendsPage = createWeekendsPage({ root: $("weekendsPage"), store, config, loadJson, today });
   const reviewsPage = createReviewsPage({ root: $("reviewsPage"), store, apiBase: config.commentsApi, fieldsByCode });
-  const tripPanel = createTripPanel({ store, config, fieldsByCode, getOrigin: () => originsById.get(store.getState().originId), onPrint: printCrewCard, forecastAt: (code, instant) => wx.forecastAt(code, instant), windAt: (lat, lon, at) => wx.windAt(lat, lon, at), windFt: () => wx.windFt, notams: () => notamsFile });
+  const tripPanel = createTripPanel({ store, config, fieldsByCode, getOrigin: () => originsById.get(store.getState().originId), onPrint: printCrewCard, forecastAt: (code, instant) => wx.forecastAt(code, instant), windAt: (lat, lon, at) => wx.windAt(lat, lon, at), windFt: () => wx.windFt, notams: () => notamsFile, fieldFor, landing });
 
   // ---- planner ----
   const planner = createPlannerView({

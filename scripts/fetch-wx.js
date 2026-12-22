@@ -16,7 +16,7 @@
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { sleep } from "./lib/http.js";
-import { hourlyVariables, gridVariables, WIND_HPA, makeConusGrid, gridPoint, buildWxFiles } from "../assets/js/planner/wx-model.js";
+import { fieldVariables, gridVariables, WIND_HPA, makeConusGrid, gridPoint, buildWxFiles } from "../assets/js/planner/wx-model.js";
 
 const OUT_DIR = path.resolve("data/generated/wx");
 const MODEL = "gfs_seamless";
@@ -112,7 +112,7 @@ async function main() {
   console.log("Fetching grid…");
   const gridResp = await fetchAll(cellIdx.map((k) => gridPoint(grid, k)), gridVariables());
   console.log("Fetching fields…");
-  const fieldResp = await fetchAll(fieldCodes.map((c) => ({ lat: factsFile.facts[c].lat, lon: factsFile.facts[c].lon })), hourlyVariables());
+  const fieldResp = await fetchAll(fieldCodes.map((c) => ({ lat: factsFile.facts[c].lat, lon: factsFile.facts[c].lon })), fieldVariables());
 
   const times = gridResp[0].hourly.time;
   const gridLocs = new Map(cellIdx.map((k, n) => [k, gridResp[n]]));

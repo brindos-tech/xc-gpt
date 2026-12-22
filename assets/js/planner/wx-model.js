@@ -19,12 +19,15 @@ const FREEZING_PRECIP_CODES = new Set([56, 57, 66, 67]);
 export const WIND_HPA = 400;
 export const WIND_FT = 24000;
 
-/** Hourly variable names to request for a field. */
+/** Hourly variable names every location is asked for. */
 export function hourlyVariables() {
   const v = ["temperature_2m", "relative_humidity_2m", "visibility", "precipitation", "weather_code", "cape"];
   for (const p of LEVELS_HPA) v.push(`temperature_${p}hPa`, `cloud_cover_${p}hPa`, `geopotential_height_${p}hPa`);
   return v;
 }
+
+/** For a field, with the surface wind its runways see. */
+export const fieldVariables = () => [...hourlyVariables(), "wind_speed_10m", "wind_direction_10m", "wind_gusts_10m"];
 
 /** ... and for a grid cell: the same without the surface temperature (only a field's sheet shows it), plus the cruise wind. */
 export const gridVariables = () => [...hourlyVariables().filter((v) => v !== "temperature_2m"), `wind_speed_${WIND_HPA}hPa`, `wind_direction_${WIND_HPA}hPa`];
@@ -215,6 +218,12 @@ export function deriveSeries(loc, idxs) {
       levels: LEVELS_HPA.map((p) => ({ tC: h[`temperature_${p}hPa`]?.[i] ?? null, cc: h[`cloud_cover_${p}hPa`]?.[i] ?? null, gphM: h[`geopotential_height_${p}hPa`]?.[i] ?? null })),
     });
     for (const k of Object.keys(out)) out[k].push(s[k]);
+  }
+  if (h.wind_speed_10m && h.wind_direction_10m) {
+    const whole = (v) => (v == null ? null : Math.round(v));
+    out.wd = idxs.map((i) => whole(h.wind_direction_10m[i]));
+    out.ws = idxs.map((i) => whole(h.wind_speed_10m[i]));
+    out.wg = idxs.map((i) => whole(maxOver(h.wind_gusts_10m, i - 1, i + 1)));
   }
   return out;
 }
