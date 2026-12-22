@@ -1,30 +1,57 @@
-// Show-stopper NOTAMs for the crew card: closures that change whether a field
+// Show-stopper NOTAMs for the crew card, the map, the field sheet and the flight plan (closures.js): closures that change whether a field
 // is usable (airport or runway closed, fuel unavailable). The text is picked
 // out of the NOTAM distribution feed by scripts/fetch-notams.js; this module is
 // the shared pure part (classification, dates, what to print).
 import { isStale, ageHours, ageText } from "./data-age.js";
 
-/** What kind of show-stopper this NOTAM text is ("Airport closed", "Runway closed", "Runway restricted", "Fuel unavailable"), or null when it is not one (taxiway, lighting, approach and similar are left out on purpose). */
+const RWY = "[0-9]{1,2}[LRC]?(?:\\/[0-9]{1,2}[LRC]?)?";
+const RWY_SUBJECT = new RegExp(`^(?:RWY|RUNWAY)\\s+(${RWY}(?:\\s*(?:AND|,)\\s*${RWY})*)\\s+(?:CLSD|CLOSED)\\b`);
+// "DLY 0530-1130", "WED 1600-1700", "SUN MON 0600-1200", "DLY SS-SR": closed at those hours only
+const SOME_HOURS = /\b(?:(?:DLY|DAILY|MON|TUE|WED|THU|FRI|SAT|SUN)\b[\s,-]*)+(?:\d{4}\s*-\s*\d{4}|SS\s*-\s*SR|SR\s*-\s*SS)/;
+const normal = (text) => String(text || "").toUpperCase().replace(/\s+/g, " ").trim();
+/** The text without a leading "!OKC 11/123 OKC ". */
+const subjectOf = (text) => normal(text).replace(/^!\S+\s+\d{1,2}\/\d{1,5}\s+\S+\s+/, "");
+
+/**
+ * Still usable by a military trainer at some time, or with a call: closed only to some traffic, at some hours, "EXC MIL" or
+ * with prior permission. (A PPR that is for taxiing, "CLSD EXC TAX 30MIN PPR", does not open a runway.)
+ */
+const partlyOpen = (t) => SOME_HOURS.test(t) || /\bEXC\b.*\bMIL\b/.test(t) || (/\bPPR\b/.test(t) && !/\bEXC (?:TAX|XNG|XING)/.test(t));
+
+/**
+ * What kind of show-stopper this NOTAM text is, or null when it is not one (taxiway, lighting, approach and similar are
+ * left out on purpose): "Airport closed", "Airport restricted", "Runway closed", "Runway restricted", "Fuel unavailable",
+ * or "Avgas unavailable" (which a T-6, burning jet fuel, can ignore).
+ */
 export function showStopper(text) {
-  const t = String(text || "").toUpperCase().replace(/\s+/g, " ");
+  const t = normal(text);
   if (!t) return null;
-  if (/\bAD AP CLSD\b|\bAIRPORT (CLSD|CLOSED)\b|\bAD CLSD\b|\bAERODROME (CLSD|CLOSED)\b/.test(t)) return "Airport closed";
+  const airport = /\b(?:AD AP|AIRPORT|AD|AERODROME) (?:CLSD|CLOSED)\b(.*)/.exec(t);
+  if (airport) {
+    // "CLSD TO NON SKED TRANSIENT GA ACFT", "CLSD TO COMMERCIAL AIR CARRIER DIVERTS": civil traffic only
+    const civilOnly = /^ TO\b.*\b(?:GA|GENERAL AVIATION|AIR CARRIER|COMMERCIAL|CIV|CIVIL|CIVILIAN)\b/.test(airport[1]);
+    return civilOnly || partlyOpen(airport[1]) ? "Airport restricted" : "Airport closed";
+  }
   // The NOTAM must be ABOUT a runway ("RWY 17/35 CLSD", "RWY 09/27 CLSD EXC TAX ..."), so "TWY A BTN TWY C AND APCH END RWY 35 CLSD"
   // and "TWY N RUNUP PAD FOR RWY 27 CLSD" (taxiways) do not count, nor does a weight limit ("CLSD TO ACFT OVER 12500 LBS").
-  const subject = t.replace(/^!\S+\s+\d{1,2}\/\d{1,5}\s+\S+\s+/, "");
-  const closed = "(CLSD|CLOSED)";
-  const rwy = "[0-9]{1,2}[LRC]?(\\/[0-9]{1,2}[LRC]?)?";
-  const aboutRunway = new RegExp(`^(RWY|RUNWAY)\\s+${rwy}(\\s*(AND|,)\\s*${rwy})*\\s+${closed}\\b`).test(subject);
+  const subject = subjectOf(t);
   const weightLimit = /\b(CLSD|CLOSED) TO (ACFT|AIRCRAFT)\b[^.]{0,30}\b(OVER|EXCEEDING|HEAVIER|WINGSPAN|WEIGHT|MORE THAN)\b/.test(subject);
-  if (aboutRunway && !weightLimit) {
-    // Closed outright ("CLSD", "CLSD EXC TAX/XNG") vs. closed only to some traffic ("CLSD TO LDG", "CLSD TO TGL", "CLSD TO AIR CARRIER DEP")
-    // or only at certain hours ("CLSD DLY 0530-1130", "CLSD WED 1600-1700"). The text is printed either way.
-    const toSome = /\b(CLSD|CLOSED) TO\b/.test(subject);
-    const someHours = /\b(CLSD|CLOSED)\s+((DLY|DAILY|MON|TUE|WED|THU|FRI|SAT|SUN)\b\s*)+(\d{4}\s*-\s*\d{4}|SS\s*-\s*SR|SR\s*-\s*SS)/.test(subject);
-    return toSome || someHours ? "Runway restricted" : "Runway closed";
+  if (RWY_SUBJECT.test(subject) && !weightLimit) {
+    return /\b(CLSD|CLOSED) TO\b/.test(subject) || partlyOpen(subject) ? "Runway restricted" : "Runway closed";
   }
-  if (/\b(FUEL|AVGAS|100LL|JET ?A1?|JET FUEL)\b[^.]{0,40}\b(NOT AVBL|UNAVBL|NOT AVAILABLE|UNAVAILABLE|NA)\b|\bNO (FUEL|AVGAS|JET)/.test(t)) return "Fuel unavailable";
+  if (/\b(FUEL|AVGAS|100LL|JET ?A1?|JET FUEL)\b[^.]{0,40}\b(NOT AVBL|UNAVBL|NOT AVAILABLE|UNAVAILABLE|NA)\b|\bNO (FUEL|AVGAS|JET)/.test(t)) {
+    return /\b(AVGAS|100LL)\b/.test(t) && !/\bJET\b/.test(t) ? "Avgas unavailable" : "Fuel unavailable";
+  }
   return null;
+}
+
+/** The kind by today's rules: a published file may have been labelled by older ones. */
+export const kindOf = (n) => showStopper(n.text) || n.kind;
+
+/** Runway ends a runway NOTAM is about, without leading zeros: "RWY 08/26 AND 17L CLSD" -> ["8", "26", "17L"]. */
+export function runwayEnds(text) {
+  const m = RWY_SUBJECT.exec(subjectOf(text));
+  return m ? m[1].match(/[0-9]{1,2}[LRC]?/g).map((e) => e.replace(/^0/, "")) : [];
 }
 
 /** NOTAM dates come as ISO strings, "YYYYMMDDHHMM" (NMS), "YYMMDDHHMM" or "PERM". null = no end / unknown. */
@@ -51,6 +78,15 @@ export function overlapsWindow(n, from, to) {
   return (!start || start <= to) && (!end || end >= from);
 }
 
+/** A field's notices, each once (the service sometimes issues the same text twice). */
+export function noticesFor(code, file) {
+  const seen = new Set();
+  return (file?.fields?.[code] || []).filter((n) => {
+    const key = `${n.text}|${n.end}`;
+    return seen.has(key) ? false : seen.add(key);
+  });
+}
+
 const fmt = (iso) => (iso ? new Date(iso).toISOString().slice(5, 16).replace("T", " ") + "Z" : "");
 const fmtDate = (d) => d.toISOString().slice(5, 16).replace("T", " ") + "Z";
 
@@ -70,7 +106,7 @@ export function notamLines(code, file, from, to = from, esc = (x) => x, now = ne
   const stay = to > from ? `${fmtDate(from)} – ${fmtDate(to)}` : fmtDate(from);
   // a file that has stopped refreshing must not read as "all clear"
   const old = isStale("notams", file.builtAt, now) ? `NOTAM data is ${ageText(ageHours(file.builtAt, now))} old` : "";
-  const list = (file.fields?.[code] || []).filter((n) => overlapsWindow(n, from, to)).sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  const list = noticesFor(code, file).filter((n) => overlapsWindow(n, from, to)).sort((a, b) => String(a.start).localeCompare(String(b.start)));
   if (!list.length) {
     if (old) return `<b>${old}</b> (as of ${stamp}): none found for your stay, ${stay}, but it may be out of date <span class="cc-muted">— check NOTAMs before you go</span>`;
     return `None found for your stay, ${stay} (as of ${stamp}) <span class="cc-muted">— closures only; check NOTAMs before you go</span>`;
@@ -83,7 +119,7 @@ export function notamLines(code, file, from, to = from, esc = (x) => x, now = ne
   };
   return (
     (old ? `<b>${old}</b> — these closures may have changed<br>` : "") +
-    list.map((n) => `<b>${esc(n.kind)}</b>: ${esc(n.text.length > 220 ? `${n.text.slice(0, 220)}…` : n.text)}<br><span class="cc-muted">${esc(n.number || "")}</span> ${when(n)}`).join("<br>") +
+    list.map((n) => `<b>${esc(kindOf(n))}</b>: ${esc(n.text.length > 220 ? `${n.text.slice(0, 220)}…` : n.text)}<br><span class="cc-muted">${esc(n.number || "")}</span> ${when(n)}`).join("<br>") +
     `<br><span class="cc-muted">stay ${stay} · as of ${stamp}</span>`
   );
 }

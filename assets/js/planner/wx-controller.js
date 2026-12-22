@@ -233,6 +233,17 @@ export function createWxController({ store, map, loadJson, today, onChange }) {
     return best && best.d <= 90 * 60000 ? wxData.fieldAt(code, best.step) : null;
   }
 
+  /** Cruise wind for the flight plan; a day not in memory yet is fetched once and the plan drawn again when it arrives. */
+  const windDays = new Set();
+  function windAt(lat, lon, at) {
+    if (!ready) return null;
+    return wxData.windAt(lat, lon, at, (date) => {
+      if (windDays.has(date)) return;
+      windDays.add(date);
+      wxData.loadDay(date).then(() => onChange(), () => windDays.delete(date));
+    });
+  }
+
   /** Rows for the field sheet: the whole local day, 3-hourly. */
   function fieldRows(code, dateKey) {
     if (!ready || !wxData.hasFields) return null;
@@ -285,5 +296,5 @@ export function createWxController({ store, map, loadJson, today, onChange }) {
     }
   }
 
-  return { render, fieldRing, fieldRows, forecastAt, get ready() { return ready; }, /** When the forecast files were built (ISO), or null before they load. */ get builtAt() { return wxData.index?.generatedAt ?? null; } };
+  return { render, fieldRing, fieldRows, forecastAt, windAt, get windFt() { return wxData.index?.wind?.ft ?? null; }, get ready() { return ready; }, /** When the forecast files were built (ISO), or null before they load. */ get builtAt() { return wxData.index?.generatedAt ?? null; } };
 }

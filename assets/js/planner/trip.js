@@ -4,6 +4,7 @@ import { greatCircleNm, flightMinutes } from "../geo.js";
 import { perDiemFor } from "./fields.js";
 import { sunTimes, fieldTimeZone, zonedInstant, wallClock, minutesOfDay, clock } from "./sun.js";
 import { hoursForDay, fmtMin } from "./hours.js";
+import { legWind } from "./winds.js";
 
 /**
  * The URL form of the stops: "KOKC@202611070900,KTUL" — @YYYYMMDDHHmm is the takeoff time
@@ -56,10 +57,25 @@ export function tripLegs(origin, stops, config, roundTrip = true) {
   const legs = [];
   for (let i = 1; i < points.length; i++) {
     const nm = greatCircleNm(points[i - 1], points[i]);
-    legs.push({ from: points[i - 1].code, to: points[i].code, nm, mins: flightMinutes(nm, config.aircraft.cruiseKts), overRange: nm > config.aircraft.legRangeNm });
+    legs.push({ from: points[i - 1].code, to: points[i].code, a: points[i - 1], b: points[i], nm, mins: flightMinutes(nm, config.aircraft.cruiseKts), overRange: nm > config.aircraft.legRangeNm });
   }
   return { legs, totalNm: legs.reduce((s, l) => s + l.nm, 0), totalMins: legs.reduce((s, l) => s + l.mins, 0) };
 }
+
+/**
+ * The legs again with the scheduled (wind) flight times. A leg is tight on gas when it is over the range on the map, or
+ * when the headwind makes it take as much gas as one that is; a tailwind never clears the warning.
+ */
+export function legsWithWind(legs, schedule, config) {
+  const out = legs.legs.map((l, i) => {
+    const w = schedule[i]?.wind;
+    return w ? { ...l, mins: w.mins, wind: w, overRange: l.overRange || w.airNm > config.aircraft.legRangeNm } : l;
+  });
+  return { ...legs, legs: out, totalMins: out.reduce((s, l) => s + l.mins, 0) };
+}
+
+/** Why a leg is tight on gas: its length, or the headwind on it. */
+export const gasText = (leg, rangeNm) => (leg.nm > rangeNm || !leg.wind ? `Tight on gas (${rangeNm}+ nm)` : `Tight on gas: with the headwind, ${Math.round(leg.nm)} nm flies like ${Math.round(leg.wind.airNm)}`);
 
 /** "KEND KOKC KTUL KEND" — pastes straight into ForeFlight's route box. */
 export const routeString = (origin, stops, roundTrip = true) => [origin.icao, ...stops.map((f) => f.code), ...(roundTrip && stops.length ? [origin.icao] : [])].join(" ");
@@ -103,9 +119,10 @@ export const stopTimeZone = (f) => fieldTimeZone(f.state, f.lat, f.lon);
  * (`dep`, field-local "YYYY-MM-DDTHH:mm"; for leg 1 only the time is used —
  * the date is the trip date).
  * @param {{origin, stops:{field, ron:boolean, dep?:string}[], legs:object[], tripDate:string, returnDep?:string}} i
- *   `legs` is tripLegs().legs
+ *   `legs` is tripLegs().legs. With `windAt` and `tas` (knots), flight times use the forecast wind at that hour and each
+ *   leg gets `wind` (see winds.js), or null where there is no forecast.
  */
-export function scheduleTrip({ origin, stops, legs, tripDate, returnDep }) {
+export function scheduleTrip({ origin, stops, legs, tripDate, returnDep, windAt, tas }) {
   const out = [];
   let prevEta = null;
   legs.forEach((leg, i) => {
@@ -117,8 +134,10 @@ export function scheduleTrip({ origin, stops, legs, tripDate, returnDep }) {
     if (i === 0) dep = zonedInstant(tripDate, explicit ? explicit.slice(11, 16) : "09:00", fromTz);
     else if (explicit) dep = zonedInstant(explicit.slice(0, 10), explicit.slice(11, 16), fromTz);
     else dep = ceil5(new Date(prevEta.getTime() + TURNAROUND_MIN * 60000));
-    const eta = new Date(dep.getTime() + leg.mins * 60000);
+    const wind = windAt && tas ? legWind({ from: leg.a, to: leg.b, dep, tas, windAt }) : null;
+    const eta = new Date(dep.getTime() + (wind?.mins ?? leg.mins) * 60000);
     out.push({
+      wind,
       i,
       isReturn,
       from: leg.from,

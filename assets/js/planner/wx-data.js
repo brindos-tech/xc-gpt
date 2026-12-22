@@ -60,7 +60,7 @@ export function createWxData(loadJson) {
   function layerValues(step, layer) {
     const day = days.get(step.slice(0, 10));
     const n = day?.steps.indexOf(step);
-    return day && n >= 0 ? day.layers[layer][n] : null;
+    return day && n >= 0 ? day.layers[layer]?.[n] ?? null : null;
   }
 
   /** Bilinear sample over covered cells; `nearest` for categorical values. null outside coverage. */
@@ -103,6 +103,27 @@ export function createWxData(loadJson) {
     return out;
   }
 
+  /**
+   * Cruise wind (knots east, north) at a point and time, between the 3-hourly steps. null outside the forecast's area or
+   * days, when it was built without winds, or while a day's file is not loaded (then `missing(date)` is called).
+   */
+  function windAt(lat, lon, at, missing = () => {}) {
+    if (!index?.wind) return null;
+    const t = at.getTime();
+    const i = index.steps.findLastIndex((s) => Date.parse(s) <= t);
+    if (i < 0 || i === index.steps.length - 1) return null;
+    const pair = [index.steps[i], index.steps[i + 1]];
+    const absent = pair.map((s) => s.slice(0, 10)).filter((d) => !days.has(d));
+    if (absent.length) {
+      absent.forEach(missing);
+      return null;
+    }
+    const at2 = pair.map((s) => [layerValues(s, "wu"), layerValues(s, "wv")].map((v) => v && sample(v, lat, lon)));
+    if (at2.flat().some((v) => v == null)) return null;
+    const f = (t - Date.parse(pair[0])) / (Date.parse(pair[1]) - Date.parse(pair[0]));
+    return { u: at2[0][0] * (1 - f) + at2[1][0] * f, v: at2[0][1] * (1 - f) + at2[1][1] * f };
+  }
+
   /** One field's series at a step, from the per-field file. */
   function fieldAt(code, step) {
     const f = fieldFile?.fields?.[code];
@@ -120,6 +141,7 @@ export function createWxData(loadJson) {
     layerValues,
     sample,
     pointAt,
+    windAt,
     fieldAt,
     get index() {
       return index;

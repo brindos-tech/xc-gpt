@@ -1,7 +1,9 @@
 // The "Trip" section of the planner rail: stops, legs, totals, per diem
 // estimate, the route and print-crew-card buttons. Rendered from state on
 // every planner render; all buttons are delegated from the one container.
-import { tripLegs, routeString, tripPerDiem, scheduleTrip, legFlags, neighbourCodes } from "../planner/trip.js";
+import { closureFlags } from "../planner/closures.js";
+import { windText } from "../planner/winds.js";
+import { tripLegs, legsWithWind, gasText, routeString, tripPerDiem, scheduleTrip, legFlags, neighbourCodes } from "../planner/trip.js";
 import { zoneAbbr, clock, zulu, tzLabel, clockShift } from "../planner/sun.js";
 import { CAT_NAMES, CAT_COLORS, flightCategory, ceilingText } from "../planner/wx-model.js";
 import { formatFlightTime } from "../format.js";
@@ -12,7 +14,7 @@ import { ceilingSeries, legIsInstrument, worstSample, summarize, timelineSvg, al
 
 const money = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
 
-export function createTripPanel({ store, config, fieldsByCode, getOrigin, onPrint, forecastAt }) {
+export function createTripPanel({ store, config, fieldsByCode, getOrigin, onPrint, forecastAt, windAt, windFt = () => null, notams = () => null }) {
   const body = document.getElementById("tripBody");
   const search = document.getElementById("tripSearch");
   const suggest = document.getElementById("tripSuggest");
@@ -205,8 +207,9 @@ export function createTripPanel({ store, config, fieldsByCode, getOrigin, onPrin
     const stops = resolve(state);
     if (!stops.length) return { stops, legs: null };
     const fieldsList = stops.map((s) => s.field);
-    const legs = tripLegs(origin, fieldsList, config, state.tripReturn);
-    const schedule = scheduleTrip({ origin, stops, legs: legs.legs, tripDate: state.tripDate, returnDep: state.tripReturnDep });
+    const stillAir = tripLegs(origin, fieldsList, config, state.tripReturn);
+    const schedule = scheduleTrip({ origin, stops, legs: stillAir.legs, tripDate: state.tripDate, returnDep: state.tripReturnDep, windAt, tas: config.aircraft.cruiseKts });
+    const legs = legsWithWind(stillAir, schedule, config);
     // a stop is a RON when the next leg takes off on a later day; each night's lodging rate comes from the month of that night
     const overnights = stops.map((s, i) => ({ ...s, ron: schedule[i].ron, nights: schedule[i].nights, date: schedule[i].ron ? new Date(...schedule[i].etaLocal.date.split("-").map((n, k) => (k === 1 ? Number(n) - 1 : Number(n)))) : undefined }));
     const [y, m, d] = state.tripDate.split("-").map(Number);
@@ -255,11 +258,12 @@ export function createTripPanel({ store, config, fieldsByCode, getOrigin, onPrin
    * time. Warnings, the ceiling timeline, the field name, forecast chips and
    * clock change sit under the row.
    */
-  function legHtml(leg, state, info, { stop, count } = {}) {
-    const gas = info.overRange ? `<div class="fp-flag warn">⚠ Tight on gas (${config.aircraft.legRangeNm}+ nm)</div>` : "";
+  function legHtml(leg, state, info, { stop, count, prev } = {}) {
+    const gas = info.overRange ? `<div class="fp-flag warn">⚠ ${esc(gasText(info, config.aircraft.legRangeNm))}</div>` : "";
     const alt = forecastAt ? alternateCheck(forecastAt, leg.to, leg.eta) : null;
     const altFlag = alt ? `<div class="fp-flag warn">⚠ Alternate may be required (${esc(alternateReason(alt))} at ${esc(leg.to)})</div>` : "";
-    const flags = gas + altFlag + legFlags(leg).map((x) => `<div class="fp-flag ${x.level}">⚠ ${esc(x.text)}</div>`).join("");
+    const closures = closureFlags(leg, prev, notams(), (code) => fieldsByCode.get(code)).map((x) => `<div class="fp-flag ${x.level}">⚠ ${esc(x.text)}</div>`).join("");
+    const flags = closures + gas + altFlag + legFlags(leg).map((x) => `<div class="fp-flag ${x.level}">⚠ ${esc(x.text)}</div>`).join("");
     const takeoff = `${leg.depLocal.date}T${leg.depLocal.time}`;
     const shift = clockShift(leg.fromTz, leg.dep, leg.toTz, leg.eta);
     const from = leg.i === 0
@@ -283,6 +287,7 @@ export function createTripPanel({ store, config, fieldsByCode, getOrigin, onPrin
     const details = [
       `<div class="trip-sub">${nameLine}</div>`,
       shift.text ? `<div class="fp-flag info">${esc(shift.text)}</div>` : "",
+      info.wind ? `<div class="trip-wind">${esc(windText(info.wind))} <span class="muted">at ${esc((windFt() || 0).toLocaleString("en-US"))} ft (forecast)</span></div>` : `<div class="trip-wind muted">No wind forecast for this leg: still-air time</div>`,
       chips || move ? `<div class="trip-wxrow">${chips}${move}</div>` : "",
     ].join("");
     return `<div class="trip-leg${leg.ron ? " trip-has-ron" : ""}" data-leg="${leg.i}">
@@ -320,8 +325,8 @@ export function createTripPanel({ store, config, fieldsByCode, getOrigin, onPrin
     body.innerHTML = `
       <div class="trip-head" aria-hidden="true"><span></span><span>Departure</span><span>Arrival</span><span>Takeoff</span><span>Flight</span><span>Lands</span><span></span></div>
       <ol class="trip-list">
-        ${stops.map((s, i) => `<li class="trip-stop">${legHtml(schedule[i], state, legs.legs[i], { stop: s, count: stops.length })}</li>`).join("")}
-        ${state.tripReturn ? `<li class="trip-stop trip-ret">${legHtml(schedule.at(-1), state, legs.legs.at(-1), { count: stops.length })}</li>` : `<li class="trip-addret"><button type="button" class="chip" data-trip="add-return">+ Return leg to ${esc(origin.icao)}</button></li>`}
+        ${stops.map((s, i) => `<li class="trip-stop">${legHtml(schedule[i], state, legs.legs[i], { stop: s, count: stops.length, prev: schedule[i - 1] })}</li>`).join("")}
+        ${state.tripReturn ? `<li class="trip-stop trip-ret">${legHtml(schedule.at(-1), state, legs.legs.at(-1), { count: stops.length, prev: schedule.at(-2) })}</li>` : `<li class="trip-addret"><button type="button" class="chip" data-trip="add-return">+ Return leg to ${esc(origin.icao)}</button></li>`}
       </ol>
       <div class="trip-total"><b>${Math.round(legs.totalNm)} nm</b> · <b>${formatFlightTime(legs.totalMins)}</b> flying · ${legs.legs.length} leg${legs.legs.length === 1 ? "" : "s"}</div>
       <div class="trip-cost small">${cost.nights ? `${cost.nights} night${cost.nights === 1 ? "" : "s"} · lodging ${money(cost.lodging)} + M&amp;IE ${money(cost.meals)} = <b>${money(cost.total)}</b> <span class="muted">(GSA estimate${cost.missing.length ? `; no rate for ${esc(cost.missing.join(", "))}` : ""})</span>` : `<span class="muted">No overnights (every leg flies the same day it lands), so no per diem counted.</span>`}</div>

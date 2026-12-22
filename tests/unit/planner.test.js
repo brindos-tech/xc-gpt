@@ -647,7 +647,7 @@ test("NOTAMs: only show-stoppers are kept, and the crew card line says what it k
   assert.equal(n.showStopper("!PNC 11/001 PNC AD AP CLSD"), "Airport closed");
   assert.equal(n.showStopper("!PNC 11/002 PNC RWY 17 CLSD EXC EMERG"), "Runway closed");
   assert.equal(n.showStopper("!PNC 11/003 PNC AIRPORT CLOSED TO TRANSIENT"), "Airport closed");
-  assert.equal(n.showStopper("!PNC 11/004 PNC AVGAS NOT AVBL"), "Fuel unavailable");
+  assert.equal(n.showStopper("!PNC 11/004 PNC AVGAS NOT AVBL"), "Avgas unavailable");
   assert.equal(n.showStopper("!PNC 11/005 PNC TWY B CLSD"), null, "taxiway closures are not show-stoppers");
   assert.equal(n.showStopper("!PNC 11/006 PNC RWY 17 EDGE LGT U/S"), null);
   // taxiway closures that merely mention a runway, and weight-limit closures, are not show-stoppers
