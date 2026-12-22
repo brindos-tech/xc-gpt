@@ -1382,3 +1382,36 @@ test("closures and winds: marked on the map, listed on the sheet, warned about o
     await context.close();
   }
 });
+
+test("landing wind, crosswind warning and alternates on the leg, the crew card and the field's forecast", async () => {
+  const { page, context, errors } = await openPage();
+  try {
+    // the fixture: 090/08 near Vance; in the far west 090/22G30 with a low overcast
+    for (const code of ["KOKC", "KAMA"]) {
+      await page.fill("#tripSearch", code);
+      await page.press("#tripSearch", "Enter");
+    }
+    await page.waitForFunction(() => /Strong crosswind at KAMA/.test(document.getElementById("tripBody").textContent), null, { timeout: 15000 });
+    const legs = await page.locator("#tripBody .trip-leg").allTextContents();
+    assert.match(legs[0], /Landing wind 090\/08, \d kt crosswind on 13/, "KOKC: the crossing runway is the one into the wind");
+    assert.doesNotMatch(legs[0], /Strong crosswind|better weather/);
+    assert.match(legs[1], /Strong crosswind at KAMA: \d\d kt on the best open runway \((04|13)\), wind 090\/22G30/);
+    assert.match(legs[1], /Alternate may be required/);
+    assert.match(legs[1], /Nearest approved with better weather: \w{3,4} \d+ nm, M?VFR/);
+    // an alternate opens its sheet, whose forecast has the wind
+    const code = await page.locator("#tripBody .trip-alts [data-code]").first().getAttribute("data-code");
+    await page.click("#tripBody .trip-alts [data-code]");
+    await page.waitForFunction((c) => document.querySelector("#fieldContent h3")?.textContent.startsWith(c), code);
+    assert.match(await page.textContent("#fieldContent .fp-wx-table"), /Wind.*090\/08/s);
+    await page.click("#fieldClose");
+    await page.evaluate(() => (window.print = () => {}));
+    await page.click('#tripBody [data-trip="print"]');
+    const card = await page.textContent("#crewCard");
+    assert.match(card, /Strong crosswind at KAMA/);
+    assert.match(card, new RegExp(`Alternates: ${code} \\d+ nm`));
+    assert.match(card, /wind 090\/08, \d kt crosswind on 13/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
