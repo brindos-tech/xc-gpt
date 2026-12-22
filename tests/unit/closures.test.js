@@ -16,7 +16,7 @@ test("closure labels, from real notices: civil-only, by the hour and 'except mil
     "AD AP CLSD TO NON SKED TRANSIENT GA ACFT EXC 24HR PPR 702-261-7775": "Airport restricted",
     "AD AP CLSD EXC 24HR PPR 417-334-8234 SUN MON WED THU FRI SAT 0600-1200": "Airport restricted",
     "RWY 03R/21L CLSD EXC MIL ACFT, MED EVAC, PART 121, 24HR PPR 928-941-2396 FOR PART 91 AND PART 135": "Runway restricted",
-    "RWY 10R/28L CLSD EXC XNG WED 1930-2030": "Runway restricted",
+    "RWY 15L/33R CLSD EXC MIL ACFT LGT OUT TRG OPS DLY SS-SR": "Runway closed",
     "RWY 04/22 CLSD EXC TAX 30MIN PPR 121.90": "Runway closed",
     "RWY 02/20 CLSD EXC XNG TWY U1, U4, H, C": "Runway closed",
     "AD AP 100LL FUEL NOT AVBL": "Avgas unavailable",

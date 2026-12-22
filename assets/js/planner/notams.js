@@ -13,10 +13,16 @@ const normal = (text) => String(text || "").toUpperCase().replace(/\s+/g, " ").t
 const subjectOf = (text) => normal(text).replace(/^!\S+\s+\d{1,2}\/\d{1,5}\s+\S+\s+/, "");
 
 /**
- * Still usable by a military trainer at some time, or with a call: closed only to some traffic, at some hours, "EXC MIL" or
- * with prior permission. (A PPR that is for taxiing, "CLSD EXC TAX 30MIN PPR", does not open a runway.)
+ * Still usable by a military trainer at some time, or with a call. What follows EXC is the exception, hours included:
+ * "CLSD EXC AIR CARRIERS TUE 0530-1145" and "CLSD EXC MIL ACFT LGT OUT TRG OPS DLY SS-SR" are closed to us all day, while
+ * "CLSD DLY 0530-1130", "CLSD EXC MIL ACFT" and "CLSD EXC 24HR PPR" are not. (A PPR for taxiing opens nothing.)
  */
-const partlyOpen = (t) => SOME_HOURS.test(t) || /\bEXC\b.*\bMIL\b/.test(t) || (/\bPPR\b/.test(t) && !/\bEXC (?:TAX|XNG|XING)/.test(t));
+const partlyOpen = (t) => {
+  const [rule, ...rest] = t.split(/\bEXC\b/);
+  const exception = rest.join(" ");
+  const military = /\bMIL\b/.test(exception) && !SOME_HOURS.test(exception) && !/\bLGT OUT\b/.test(exception);
+  return SOME_HOURS.test(rule) || military || (/\bPPR\b/.test(t) && !/^ ?(?:TAX|XNG|XING)/.test(exception));
+};
 
 /**
  * What kind of show-stopper this NOTAM text is, or null when it is not one (taxiway, lighting, approach and similar are
