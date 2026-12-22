@@ -3,6 +3,7 @@
 // every planner render; all buttons are delegated from the one container.
 import { closureFlags } from "../planner/closures.js";
 import { windText } from "../planner/winds.js";
+import { alternateText, crosswindWarning, windLine, NO_ALTERNATE } from "../planner/landing.js";
 import { tripLegs, legsWithWind, gasText, routeString, tripPerDiem, scheduleTrip, legFlags, neighbourCodes } from "../planner/trip.js";
 import { zoneAbbr, clock, zulu, tzLabel, clockShift } from "../planner/sun.js";
 import { CAT_NAMES, CAT_COLORS, flightCategory, ceilingText } from "../planner/wx-model.js";
@@ -10,11 +11,11 @@ import { formatFlightTime } from "../format.js";
 import { esc } from "../planner/html.js";
 import { matchesSearch } from "../planner/fields.js";
 import { greatCircleNm } from "../geo.js";
-import { ceilingSeries, legIsInstrument, worstSample, summarize, timelineSvg, alternateCheck, alternateReason } from "../planner/ceiling-timeline.js";
+import { ceilingSeries, legIsInstrument, worstSample, summarize, timelineSvg, alternateReason } from "../planner/ceiling-timeline.js";
 
 const money = (n) => `$${Math.round(n).toLocaleString("en-US")}`;
 
-export function createTripPanel({ store, config, fieldsByCode, getOrigin, onPrint, forecastAt, windAt, windFt = () => null, notams = () => null }) {
+export function createTripPanel({ store, config, fieldsByCode, getOrigin, onPrint, forecastAt, windAt, windFt = () => null, notams = () => null, fieldFor = (code) => fieldsByCode.get(code), landing = () => null }) {
   const body = document.getElementById("tripBody");
   const search = document.getElementById("tripSearch");
   const suggest = document.getElementById("tripSuggest");
@@ -260,10 +261,15 @@ export function createTripPanel({ store, config, fieldsByCode, getOrigin, onPrin
    */
   function legHtml(leg, state, info, { stop, count, prev } = {}) {
     const gas = info.overRange ? `<div class="fp-flag warn">⚠ ${esc(gasText(info, config.aircraft.legRangeNm))}</div>` : "";
-    const alt = forecastAt ? alternateCheck(forecastAt, leg.to, leg.eta) : null;
+    const land = landing(leg);
+    const alt = land?.alt;
     const altFlag = alt ? `<div class="fp-flag warn">⚠ Alternate may be required (${esc(alternateReason(alt))} at ${esc(leg.to)})</div>` : "";
-    const closures = closureFlags(leg, prev, notams(), (code) => fieldsByCode.get(code)).map((x) => `<div class="fp-flag ${x.level}">⚠ ${esc(x.text)}</div>`).join("");
-    const flags = closures + gas + altFlag + legFlags(leg).map((x) => `<div class="fp-flag ${x.level}">⚠ ${esc(x.text)}</div>`).join("");
+    const closures = closureFlags(leg, prev, notams(), fieldFor).map((x) => `<div class="fp-flag ${x.level}">⚠ ${esc(x.text)}</div>`).join("");
+    const crossFlag = land?.tooMuch ? `<div class="fp-flag warn">⚠ ${esc(crosswindWarning(leg.to, land.wind))}</div>` : "";
+    const alternates = land?.alternates
+      ? `<div class="trip-alts small">${land.alternates.length ? `<span class="muted">Nearest approved with better weather:</span> ${land.alternates.map((a) => `<button type="button" class="cm-link" data-trip="select" data-code="${esc(a.code)}">${esc(a.code)}</button>${esc(alternateText(a).slice(a.code.length))}`).join(" · ")}` : `<span class="muted">${esc(NO_ALTERNATE)}</span>`}</div>`
+      : "";
+    const flags = closures + gas + altFlag + crossFlag + alternates + legFlags(leg).map((x) => `<div class="fp-flag ${x.level}">⚠ ${esc(x.text)}</div>`).join("");
     const takeoff = `${leg.depLocal.date}T${leg.depLocal.time}`;
     const shift = clockShift(leg.fromTz, leg.dep, leg.toTz, leg.eta);
     const from = leg.i === 0
@@ -288,6 +294,7 @@ export function createTripPanel({ store, config, fieldsByCode, getOrigin, onPrin
       `<div class="trip-sub">${nameLine}</div>`,
       shift.text ? `<div class="fp-flag info">${esc(shift.text)}</div>` : "",
       info.wind ? `<div class="trip-wind">${esc(windText(info.wind))} <span class="muted">at ${esc((windFt() || 0).toLocaleString("en-US"))} ft (forecast)</span></div>` : `<div class="trip-wind muted">No wind forecast for this leg: still-air time</div>`,
+      land?.wind ? `<div class="trip-wind">Landing wind ${esc(windLine(land.wind))}</div>` : "",
       chips || move ? `<div class="trip-wxrow">${chips}${move}</div>` : "",
     ].join("");
     return `<div class="trip-leg${leg.ron ? " trip-has-ron" : ""}" data-leg="${leg.i}">

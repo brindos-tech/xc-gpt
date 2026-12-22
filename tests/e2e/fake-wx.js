@@ -24,6 +24,10 @@ export function writeFakeWx(siteDir, config, factsFile) {
     // a steady 60 kt wind from the west at cruise altitude
     hourly[`wind_speed_${WIND_HPA}hPa`] = times.map(() => 60);
     hourly[`wind_direction_${WIND_HPA}hPa`] = times.map(() => 270);
+    // surface wind from the east everywhere, stronger in the far west
+    hourly.wind_speed_10m = times.map(() => (lon < -100.5 ? 22 : 8));
+    hourly.wind_direction_10m = times.map(() => 90);
+    hourly.wind_gusts_10m = times.map(() => (lon < -100.5 ? 30 : 9));
     for (const p of LEVELS_HPA) {
       hourly[`temperature_${p}hPa`] = times.map(() => 15 - (1000 - p) * 0.06);
       hourly[`cloud_cover_${p}hPa`] = times.map(() => (west && p === 900 ? 95 : west && p === 700 ? 90 : lon < -100.5 && p === 950 ? 95 : 0));

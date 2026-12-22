@@ -38,6 +38,7 @@
     "type": "T-6",
     "cruiseKts": 300,
     "legRangeNm": 400,
+    "crosswindWarnKts": 15,
     "reserveNm": 50
   },
   "defaults": {
