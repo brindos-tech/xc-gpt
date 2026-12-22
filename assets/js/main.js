@@ -95,7 +95,7 @@ async function boot() {
   const fieldFor = (code) => fieldsByCode.get(code) || (factsFile?.facts?.[code] && { code, ...factsFile.facts[code] }) || null;
   /** Landing wind, crosswind and alternates for a scheduled leg: the same answer for the flight plan and the crew card. */
   const landing = (leg) =>
-    landingInfo(leg, { forecastAt: (code, instant) => wx.forecastAt(code, instant), file: notamsFile, fieldFor, fields, pCodedOnly: store.getState().fieldSource === "p", limitKts: config.aircraft.crosswindWarnKts, tas: config.aircraft.cruiseKts });
+    landingInfo(leg, { forecastAt: (code, instant) => wx.forecastAt(code, instant), file: notamsFile, fieldFor, fields, pCodedOnly: store.getState().fieldSource === "p", limitKts: config.aircraft.crosswindWarnKts, wetLimitKts: config.aircraft.crosswindWarnWetKts, tas: config.aircraft.cruiseKts });
 
   /** Fill the print-only crew card for the current trip and open the print dialog. */
   function printCrewCard() {

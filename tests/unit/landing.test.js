@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bestRunway, windCode, windLine, landingInfo, alternateText, crosswindWarning } from "../../assets/js/planner/landing.js";
+import { wetAt, bestRunway, windCode, windLine, landingInfo, alternateText, crosswindWarning } from "../../assets/js/planner/landing.js";
 import { trueHeading, variationEast, usableRunways } from "../../scripts/build-fields.js";
 import { deriveSeries, fieldVariables } from "../../assets/js/planner/wx-model.js";
 
@@ -37,7 +37,7 @@ test("landing: warns over the limit and offers the nearest approved, open, bette
   const r = landingInfo({ to: "KDST", eta: ETA }, ctx);
   assert.equal(r.tooMuch, true);
   assert.equal(windLine(r.wind).replace(/on (18|36)/, "on X"), "090/20G28, 20 kt crosswind on X (28 in gusts)");
-  assert.match(crosswindWarning("KDST", r.wind), /^Strong crosswind at KDST: 28 kt on the best open runway \((18|36)\), wind 090\/20G28$/);
+  assert.match(crosswindWarning("KDST", r.wind), /^Crosswind at KDST: 28 kt on the best open runway \((18|36)\), limit 15 kt, wind 090\/20G28$/);
   assert.equal(r.alt.ceilHundreds, 8);
   assert.deepEqual(r.alternates.map(alternateText), ["KAAA 36 nm, VFR, no fuel", "KBBB 42 nm, MVFR, fuel: see comments", "KCCC 60 nm, VFR"], "low, windy, closed, unapproved and unforecast fields are passed over");
   assert.equal(landingInfo({ to: "KCCC", eta: ETA }, ctx).alternates, null, "nothing wrong, nothing offered");
@@ -64,4 +64,22 @@ test("forecast build: fields get surface wind, the peak gust around the hour", (
   const s = deriveSeries({ elevation: 0, hourly: { wind_speed_10m: [5.4, 6, 7], wind_direction_10m: [100, 110, 120], wind_gusts_10m: [9, 10, 21] } }, [1]);
   assert.deepEqual([s.wd, s.ws, s.wg], [[110], [6], [21]]);
   assert.equal("wd" in deriveSeries({ hourly: {} }, [0]), false, "the grid has none");
+});
+
+test("a wet runway has the lower limit: rain at landing or in the two hours before", () => {
+  const rainAt = (hour) => (code, at) => ({ ceil: 255, vis: 100, wd: 90, ws: 9, wg: 10, prec: at.getUTCHours() === hour ? 3 : 0 });
+  assert.equal(wetAt(rainAt(15), "K", ETA), true);
+  assert.equal(wetAt(rainAt(13), "K", ETA), true, "it rained two hours before");
+  assert.equal(wetAt(rainAt(12), "K", ETA), false);
+  assert.equal(wetAt(rainAt(16), "K", ETA), false, "rain after landing");
+  const f = { code: "KDST", lat: 36, lon: -98, hasPosition: true, land: "Approved", runways: [rwy("18/36", 180)] };
+  const at = (forecastAt, wetLimitKts = 7) => landingInfo({ to: "KDST", eta: ETA }, { forecastAt, file: null, fieldFor: () => f, fields: [f], limitKts: 15, wetLimitKts, tas: 300 });
+  const dry = at(rainAt(3));
+  assert.deepEqual([dry.tooMuch, dry.wind.limit], [false, 15]);
+  const wet = at(rainAt(14));
+  assert.deepEqual([wet.tooMuch, wet.wind.limit], [true, 7]);
+  assert.match(crosswindWarning("KDST", wet.wind), /10 kt .* limit 7 kt on a wet runway/);
+  assert.match(windLine(wet.wind), /runway likely wet$/);
+  const edge = (ws) => at(() => ({ ceil: 255, vis: 100, wd: 90, ws, wg: ws, prec: 5 })).tooMuch;
+  assert.deepEqual([edge(6), edge(7)], [false, true], "warns at the limit itself");
 });

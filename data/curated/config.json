@@ -39,6 +39,7 @@
     "cruiseKts": 300,
     "legRangeNm": 400,
     "crosswindWarnKts": 15,
+    "crosswindWarnWetKts": 7,
     "reserveNm": 50
   },
   "defaults": {
