@@ -11,6 +11,7 @@ import { mergeFields, selectFields, meetsRunway } from "./planner/fields.js";
 import { createWxController } from "./planner/wx-controller.js";
 import { createTripPanel } from "./views/trip-panel.js";
 import { createWeekendsPage } from "./views/weekends-page.js";
+import { closuresAt, dayWindow } from "./planner/closures.js";
 import { createReviewsPage } from "./views/reviews-page.js";
 import { crewCardHtml } from "./planner/crew-card.js";
 
@@ -85,7 +86,7 @@ async function boot() {
     .catch(() => loadJson("generated/wx/notams.json"))
     .then((d) => {
       notamsFile = d;
-      checkFreshness();
+      render(); // the pins, the open sheet and the flight plan show closures
     })
     .catch(() => null);
 
@@ -146,7 +147,7 @@ async function boot() {
 
   const weekendsPage = createWeekendsPage({ root: $("weekendsPage"), store, config, loadJson, today });
   const reviewsPage = createReviewsPage({ root: $("reviewsPage"), store, apiBase: config.commentsApi, fieldsByCode });
-  const tripPanel = createTripPanel({ store, config, fieldsByCode, getOrigin: () => originsById.get(store.getState().originId), onPrint: printCrewCard, forecastAt: (code, instant) => wx.forecastAt(code, instant) });
+  const tripPanel = createTripPanel({ store, config, fieldsByCode, getOrigin: () => originsById.get(store.getState().originId), onPrint: printCrewCard, forecastAt: (code, instant) => wx.forecastAt(code, instant), windAt: (lat, lon, at) => wx.windAt(lat, lon, at), windFt: () => wx.windFt, notams: () => notamsFile });
 
   // ---- planner ----
   const planner = createPlannerView({
@@ -297,7 +298,9 @@ async function boot() {
     const origin = originsById.get(state.originId);
     planner.updateRange(state.rangeNm);
     const selection = selectFields(fields, state, origin, config);
-    planner.renderFields(selection, state.selectedFieldId, wx.fieldRing);
+    // pins are judged for the day being looked at (the weather bar's day)
+    const shutDay = dayWindow(state.wxDay);
+    planner.renderFields(selection, state.selectedFieldId, wx.fieldRing, (f) => closuresAt(f.code, notamsFile, f, shutDay.from, shutDay.to));
     wx.render(state);
     const tripInfo = tripPanel.render(state, origin);
     const stopCount = tripInfo.stops.length;
@@ -335,7 +338,7 @@ async function boot() {
     }
     comments.show(field ? { subject: `field:${field.code}`, label: field.code } : airspace && airspace.type !== "TFR" ? { subject: `airspace:${airspace.id}`, label: airspace.name } : null);
     const [y, m, d] = state.wxDay.split("-").map(Number);
-    fieldPanel.render({ field, airspace, ctx: { origin, config, tripDate: new Date(y, m - 1, d), wxRows: field ? wx.fieldRows(field.code, state.wxDay) : null, stateTax: field ? stateTax?.states?.[field.state] : null, stateTaxAsOf: stateTax?.asOf, inTrip: field ? state.trip.some((x) => x.code === field.code) : false } });
+    fieldPanel.render({ field, airspace, ctx: { origin, config, notams: notamsFile, tripDate: new Date(y, m - 1, d), wxRows: field ? wx.fieldRows(field.code, state.wxDay) : null, stateTax: field ? stateTax?.states?.[field.state] : null, stateTaxAsOf: stateTax?.asOf, inTrip: field ? state.trip.some((x) => x.code === field.code) : false } });
   }
 
   function renderEvents(state) {

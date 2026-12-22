@@ -9,6 +9,7 @@ import { gfcStatus, perDiemFor, telHref, STATUS_LABELS, fieldStatus } from "./fi
 import { airspaceRows, typeName } from "./airspace.js";
 import { esc } from "./html.js";
 import { ageHours, ageText } from "./data-age.js";
+import { closuresHtml } from "./closures.js";
 import { toDateKey } from "../format.js";
 import { sunTimes, fieldTimeZone, clock, zoneAbbr, minutesOfDay } from "./sun.js";
 import { hoursForDay, fmtMin } from "./hours.js";
@@ -188,6 +189,7 @@ export function fieldHtml(f, ctx) {
     <div class="fp-grid" title="${esc(STATUS_LABELS[status])}">
       ${approvalCell("Land", f.land)}${approvalCell("Fuel", f.fuel)}${approvalCell("RON", f.ron)}
     </div>
+    ${closuresHtml(f, ctx.notams)}
     ${row("FBO", f.fbo ? `${esc(f.fbo)}${f.fboPhone ? ` · ${tel ? `<a href="${tel}">${esc(f.fboPhone)}</a>` : esc(f.fboPhone)}` : ""}` : `<span class="muted">None listed${f.classification.startsWith("Military") ? " (military field — use base ops)" : ""}</span>`)}
     ${row("Gov't fuel", `<span class="${gfc.level === "contract" ? "ok-text" : gfc.level === "none" ? "bad-text" : gfc.level === "unknown" ? "muted" : ""}">${esc(gfc.text)}</span>`)}
     ${gfc.conflict ? `<div class="fp-conflict">${esc(gfc.conflictText)}</div>` : ""}

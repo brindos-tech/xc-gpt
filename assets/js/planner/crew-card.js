@@ -6,7 +6,9 @@ import { formatFlightTime, parseDate } from "../format.js";
 import { gfcStatus, perDiemFor, fieldStatus, STATUS_LABELS } from "./fields.js";
 import { sunHours } from "./field-panel.js";
 import { APPROACH_TYPES } from "./approaches.js";
-import { legFlags } from "./trip.js";
+import { legFlags, gasText } from "./trip.js";
+import { closureFlags } from "./closures.js";
+import { windText } from "./winds.js";
 import { notamLines } from "./notams.js";
 import { clock, zoneAbbr, zulu, tzLabel, clockShift } from "./sun.js";
 import { CAT_NAMES, flightCategory, ceilingText } from "./wx-model.js";
@@ -121,6 +123,7 @@ export function crewCardHtml(ctx) {
         .map((l, i) => {
           const sc = ctx.schedule?.[i];
           const flags = sc ? legFlags(sc).map((x) => `<br><span class="cc-flag">⚠ ${esc(x.text)}</span>`).join("") : "";
+          const shut = sc ? closureFlags(sc, ctx.schedule[i - 1], ctx.notams, (code) => ctx.stops.find((s) => s.field.code === code)?.field).filter((x) => x.level === "bad").map((x) => `<br><span class="cc-flag">⚠ ${esc(x.text)}</span>`).join("") : "";
           const shift = sc ? clockShift(sc.fromTz, sc.dep, sc.toTz, sc.eta) : null;
           const alt = sc && ctx.forecastAt ? alternateCheck(ctx.forecastAt, sc.to, sc.eta) : null;
           const altNote = alt ? `<br><span class="cc-flag">⚠ Alternate may be required (${esc(alternateReason(alt))} at ${esc(sc.to)})</span>` : "";
@@ -131,10 +134,10 @@ export function crewCardHtml(ctx) {
             return `<br><span class="cc-muted">${CAT_NAMES[cat]}${cat > 0 ? `, ceiling ${esc(ceilingText(f.ceil))}` : ""}</span>`;
           };
           const when = (instant, tz, withDay) => `${withDay ? `${esc(new Date(instant).toLocaleDateString("en-US", { timeZone: tz, weekday: "short", month: "short", day: "numeric" }))} ` : ""}${esc(clock(instant, tz))} ${esc(zoneAbbr(instant, tz))}<br><b>${esc(zulu(instant).text)}</b>`;
-          return `<tr><td>${esc(l.from)} → ${esc(l.to)}${l.overRange ? `<br><span class="cc-flag">⚠ Tight on gas</span>` : ""}${shift?.text ? `<br><span class="cc-tz">${esc(shift.text)}</span>` : ""}${altNote}${flags}</td>
+          return `<tr><td>${esc(l.from)} → ${esc(l.to)}${l.overRange ? `<br><span class="cc-flag">⚠ ${esc(gasText(l, ctx.legRangeNm))}</span>` : ""}${shift?.text ? `<br><span class="cc-tz">${esc(shift.text)}</span>` : ""}${shut}${altNote}${flags}</td>
             <td>${sc ? when(sc.dep, sc.fromTz, true) + wxNote(sc.from, sc.dep) : ""}</td>
             <td>${sc ? when(sc.eta, sc.toTz, sc.etaLocal.date !== sc.depLocal.date) + wxNote(sc.to, sc.eta) : ""}</td>
-            <td>${Math.round(l.nm)} nm</td><td>${formatFlightTime(l.mins)}</td></tr>`;
+            <td>${Math.round(l.nm)} nm</td><td>${formatFlightTime(l.mins)}<br><span class="cc-muted">${l.wind ? esc(windText(l.wind)) : "still air"}</span></td></tr>`;
         })
         .join("")}
       <tr class="cc-total"><td>Total</td><td></td><td></td><td>${Math.round(ctx.legs.totalNm)} nm</td><td>${formatFlightTime(ctx.legs.totalMins)}</td></tr>

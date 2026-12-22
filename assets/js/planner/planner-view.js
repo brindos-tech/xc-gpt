@@ -15,13 +15,16 @@ const TOWERED = "#1d63d6";
 const NON_TOWERED = "#c4188f";
 const STAR = "12,5.2 13.9,10 19,10.2 15,13.3 16.4,18.2 12,15.4 7.6,18.2 9,13.3 5,10.2 10.1,10";
 
-export function pinSvg({ towered, military, status }) {
+/** closure: "closed" (a red cross) or "partial" (an orange corner mark: a runway closed or no fuel). */
+export function pinSvg({ towered, military, status, closure }) {
   const c = towered ? TOWERED : NON_TOWERED;
   return `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
     <circle cx="12" cy="12" r="9.4" fill="#fff" fill-opacity="0.92"/>
     <circle cx="12" cy="12" r="8" fill="${c}" fill-opacity="0.14" stroke="${c}" stroke-width="2.6"/>
     ${military ? `<polygon points="${STAR}" fill="${c}"/>` : `<circle cx="12" cy="12" r="2.4" fill="${c}"/>`}
     ${status ? `<circle cx="19.2" cy="19.2" r="4.1" fill="${STATUS_COLORS[status]}" stroke="#fff" stroke-width="1.4"/>` : ""}
+    ${closure === "closed" ? `<path d="M4 4 20 20M20 4 4 20" stroke="#fff" stroke-width="5.4" stroke-linecap="round"/><path d="M4 4 20 20M20 4 4 20" stroke="${STATUS_COLORS.no}" stroke-width="3" stroke-linecap="round"/>` : ""}
+    ${closure === "partial" ? `<path d="M5 0.8 9.8 9H0.2Z" fill="${STATUS_COLORS.nofuel}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>` : ""}
   </svg>`;
 }
 
@@ -30,7 +33,8 @@ export function legendHtml() {
   const mini = (towered, military) => `<span class="lg-icon">${pinSvg({ towered, military, status: null }).replace('width="26" height="26"', 'width="13" height="13"')}</span>`;
   const dot = (status, label) => `<div><span class="lg-dot" style="background:${STATUS_COLORS[status]}"></span>${label}</div>`;
   return `<div>${mini(true, false)}Towered</div><div>${mini(false, false)}Non-towered</div><div>${mini(true, true)}Military</div>
-    <hr>${dot("go", "Approved")}${dot("check", "See comments")}`;
+    <hr>${dot("go", "Approved")}${dot("check", "See comments")}
+    <hr><div><span class="lg-shut" style="color:${STATUS_COLORS.no}">✕</span>Closed (NOTAM)</div><div><span class="lg-shut" style="color:${STATUS_COLORS.nofuel}">▲</span>Runway or fuel out</div>`;
 }
 
 export function createPlannerView({ config, origin, loadJson, onFieldClick, onAirspaceClick, onAirspaceStatus }) {
@@ -161,23 +165,25 @@ export function createPlannerView({ config, origin, loadJson, onFieldClick, onAi
   let labelsOn = false;
   const LABEL_ZOOM = 6;
 
-  function renderFields({ fields }, selectedFieldId, ringFor) {
-    lastRender = [{ fields }, selectedFieldId, ringFor];
+  function renderFields({ fields }, selectedFieldId, ringFor, closureFor) {
+    lastRender = [{ fields }, selectedFieldId, ringFor, closureFor];
     labelsOn = map.getZoom() >= LABEL_ZOOM;
     pinLayer.clearLayers();
     for (const f of fields) {
       const status = fieldStatus(f);
       const selected = f.id === selectedFieldId;
       const ring = ringFor?.(f.code);
+      const shut = closureFor?.(f) || { level: null, why: "" };
+      const shutText = shut.level === "closed" ? `Closed: ${shut.why}` : shut.level ? `NOTAM: ${shut.why}` : "";
       const classes = ["field-pin", selected && "sel", f.outOfRange && "dim", f.searchHit && "hit"].filter(Boolean).join(" ");
       const marker = L.marker([f.lat, f.lon], {
-        icon: L.divIcon({ className: classes, html: pinSvg({ towered: isTowered(f), military: isMilitary(f), status }), iconSize: [26, 26], iconAnchor: [13, 13] }),
+        icon: L.divIcon({ className: classes, html: pinSvg({ towered: isTowered(f), military: isMilitary(f), status, closure: shut.level }), iconSize: [26, 26], iconAnchor: [13, 13] }),
         keyboard: false,
         riseOnHover: true,
         zIndexOffset: selected ? 1000 : f.searchHit ? 500 : 0,
       });
       marker.bindTooltip(
-        `<b>${esc(f.code)}</b> — ${esc(f.name)}<br>${esc(f.city)} · ${Math.round(f.distanceNm)} nm${f.fbo ? `<br>${esc(f.fbo)}` : ""}<br>${isMilitary(f) ? "Military · " : ""}${isTowered(f) ? "Towered" : "Non-towered"}<br><span style="color:var(--muted)">${STATUS_LABELS[status]}</span>`,
+        `<b>${esc(f.code)}</b> — ${esc(f.name)}<br>${esc(f.city)} · ${Math.round(f.distanceNm)} nm${f.fbo ? `<br>${esc(f.fbo)}` : ""}<br>${isMilitary(f) ? "Military · " : ""}${isTowered(f) ? "Towered" : "Non-towered"}<br><span style="color:var(--muted)">${STATUS_LABELS[status]}</span>${shutText ? `<br><b style="color:${shut.level === "closed" ? STATUS_COLORS.no : STATUS_COLORS.nofuel}">${esc(shutText)}</b>` : ""}`,
         { className: "map-tooltip", direction: "top", offset: [0, -12] }
       );
       marker.on("click", () => onFieldClick(f.id));
@@ -187,11 +193,12 @@ export function createPlannerView({ config, origin, loadJson, onFieldClick, onAi
         el.setAttribute("tabindex", "0");
         el.setAttribute("role", "button");
         el.setAttribute("data-field", f.id);
+        if (shut.level) el.setAttribute("data-closure", shut.level);
         if (ring) {
           el.setAttribute("data-ring", ring); // forecast flight category: MVFR or worse
           el.style.setProperty("--ring", ring);
         }
-        el.setAttribute("aria-label", `${f.code} ${f.name}, ${f.city}, ${isMilitary(f) ? "military, " : ""}${isTowered(f) ? "towered" : "non-towered"}, ${STATUS_LABELS[status]}`);
+        el.setAttribute("aria-label", `${f.code} ${f.name}, ${f.city}, ${isMilitary(f) ? "military, " : ""}${isTowered(f) ? "towered" : "non-towered"}, ${STATUS_LABELS[status]}${shutText ? `, ${shutText}` : ""}`);
         el.addEventListener("keydown", (e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();

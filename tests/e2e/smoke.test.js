@@ -1344,3 +1344,41 @@ test("crew card: one press of Print saves a takeoff time still being edited and 
     await context.close();
   }
 });
+
+test("closures and winds: marked on the map, listed on the sheet, warned about on the leg, and flown in the times", async () => {
+  const { page, context, errors } = await openPage();
+  try {
+    // KOKC has one of its three runways closed in the fixture; KPNC was checked and is clear
+    await page.waitForSelector('#plannerMap [data-field="KOKC"][data-closure="partial"]', { timeout: 15000 });
+    assert.equal(await page.locator('#plannerMap [data-field="KPNC"][data-closure]').count(), 0);
+    assert.match(await page.textContent("#plannerLegend"), /Closed \(NOTAM\).*Runway or fuel out/s);
+    await page.locator('#plannerMap [data-field="KOKC"]').dispatchEvent("click");
+    await page.waitForSelector("#fieldPanel.open .fp-closures");
+    assert.match(await page.textContent(".fp-closures"), /Runway closed.*RWY 17R\/35L CLSD.*As of/s);
+    await page.locator('#plannerMap [data-field="KPNC"]').dispatchEvent("click");
+    await page.waitForFunction(() => /None found/.test(document.querySelector(".fp-closures")?.textContent || ""));
+    await page.click("#fieldClose");
+
+    // out and back to a field to the west, into and then with the fixture's 60 kt west wind
+    for (const code of ["KOKC", "KAMA"]) {
+      await page.fill("#tripSearch", code);
+      await page.press("#tripSearch", "Enter");
+    }
+    await page.waitForFunction(() => (document.getElementById("tripBody").textContent.match(/kt (head|tail)wind/g) || []).length >= 2, null, { timeout: 15000 });
+    const legs = await page.locator("#tripBody .trip-leg").allTextContents();
+    assert.equal(legs.length, 3);
+    assert.match(legs[0], /KOKC runway closed at landing: RWY 17R\/35L CLSD \(NOTAM 11\/123/);
+    assert.doesNotMatch(legs[1], /KOKC runway closed/, "said once");
+    assert.match(legs[1], /[56]\d kt headwind at 24,000 ft/);
+    assert.match(legs[2], /[45]\d kt tailwind/);
+
+    await page.evaluate(() => (window.print = () => {}));
+    await page.click('#tripBody [data-trip="print"]');
+    const card = await page.textContent("#crewCard");
+    assert.match(card, /[56]\d kt headwind/);
+    assert.match(card, /[45]\d kt tailwind/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});

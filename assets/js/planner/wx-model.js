@@ -15,11 +15,27 @@ export const CAT_NAMES = ["VFR", "MVFR", "IFR", "LIFR"];
 export const CAT_COLORS = ["#3ddc97", "#5b8def", "#e65a5a", "#ff7ac6"];
 const FREEZING_PRECIP_CODES = new Set([56, 57, 66, 67]);
 
-/** Hourly variable names to request. */
+// Winds aloft for the flight plan: one level, 400 hPa, about 24,000 ft, where a T-6 cruises on a longer leg.
+export const WIND_HPA = 400;
+export const WIND_FT = 24000;
+
+/** Hourly variable names to request for a field. */
 export function hourlyVariables() {
   const v = ["temperature_2m", "relative_humidity_2m", "visibility", "precipitation", "weather_code", "cape"];
   for (const p of LEVELS_HPA) v.push(`temperature_${p}hPa`, `cloud_cover_${p}hPa`, `geopotential_height_${p}hPa`);
   return v;
+}
+
+/** ... and for a grid cell: the same without the surface temperature (only a field's sheet shows it), plus the cruise wind. */
+export const gridVariables = () => [...hourlyVariables().filter((v) => v !== "temperature_2m"), `wind_speed_${WIND_HPA}hPa`, `wind_direction_${WIND_HPA}hPa`];
+
+/** Cruise wind per step as whole knots moving east (wu) and north (wv), or null when the response has none. */
+export function windSeries(loc, idxs) {
+  const speed = loc.hourly?.[`wind_speed_${WIND_HPA}hPa`]; // requested in knots
+  const from = loc.hourly?.[`wind_direction_${WIND_HPA}hPa`]; // degrees true, where it blows FROM
+  if (!speed || !from || idxs.some((i) => speed[i] == null || from[i] == null)) return null;
+  const part = (i, fn) => Math.round(-speed[i] * fn((from[i] * Math.PI) / 180)) || 0;
+  return { wu: idxs.map((i) => part(i, Math.sin)), wv: idxs.map((i) => part(i, Math.cos)) };
 }
 
 /**
@@ -219,6 +235,11 @@ export function buildWxFiles({ grid, gridLocs, fieldLocs, times, model, generate
   const series = new Map();
   for (const [k, loc] of gridLocs) series.set(k, deriveSeries(loc, idxs));
 
+  // the cruise wind is published only when every cell has it: a hole would read as calm air
+  const winds = new Map();
+  for (const [k, loc] of gridLocs) winds.set(k, windSeries(loc, idxs));
+  const hasWind = winds.size > 0 && [...winds.values()].every(Boolean);
+
   // one file per UTC date; each layer is [step][cell]
   const dates = [...new Set(steps.map((s) => s.slice(0, 10)))];
   const days = {};
@@ -230,6 +251,13 @@ export function buildWxFiles({ grid, gridLocs, fieldLocs, times, model, generate
       layers[layer] = stepIdx.map((n) => {
         const arr = new Array(cells).fill(fill);
         for (const [k, s] of series) arr[k] = s[layer][n];
+        return arr;
+      });
+    }
+    for (const layer of hasWind ? ["wu", "wv"] : []) {
+      layers[layer] = stepIdx.map((n) => {
+        const arr = new Array(cells).fill(0);
+        for (const [k, w] of winds) arr[k] = w[layer][n];
         return arr;
       });
     }
@@ -246,6 +274,7 @@ export function buildWxFiles({ grid, gridLocs, fieldLocs, times, model, generate
       steps,
       grid: { lat0: grid.lat0, lon0: grid.lon0, step: grid.step, nlat: grid.nlat, nlon: grid.nlon, cov: grid.cov.join("") },
       dates,
+      ...(hasWind ? { wind: { hPa: WIND_HPA, ft: WIND_FT } } : {}),
     },
     days,
     fields: { generatedAt, steps, fields },

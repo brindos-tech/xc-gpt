@@ -16,7 +16,7 @@
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { sleep } from "./lib/http.js";
-import { hourlyVariables, makeConusGrid, gridPoint, buildWxFiles } from "../assets/js/planner/wx-model.js";
+import { hourlyVariables, gridVariables, WIND_HPA, makeConusGrid, gridPoint, buildWxFiles } from "../assets/js/planner/wx-model.js";
 
 const OUT_DIR = path.resolve("data/generated/wx");
 const MODEL = "gfs_seamless";
@@ -49,11 +49,11 @@ export function afterRefusal(status, body, attempt) {
   return { waitMs: WAIT_MINUTES[attempt] * 60000, what };
 }
 
-async function fetchChunk(points) {
+async function fetchChunk(points, variables) {
   const url =
     `${BASE}?latitude=${points.map((p) => p.lat.toFixed(4)).join(",")}` +
     `&longitude=${points.map((p) => p.lon.toFixed(4)).join(",")}` +
-    `&hourly=${hourlyVariables().join(",")}&models=${MODEL}&forecast_days=${FORECAST_DAYS}` +
+    `&hourly=${variables.join(",")}&wind_speed_unit=kn&models=${MODEL}&forecast_days=${FORECAST_DAYS}` +
     `&timezone=GMT&cell_selection=nearest`;
   for (let attempt = 0; ; attempt++) {
     let res;
@@ -79,12 +79,12 @@ async function fetchChunk(points) {
   }
 }
 
-async function fetchAll(points) {
+async function fetchAll(points, variables) {
   const out = [];
   const perChunkMs = (CHUNK / LOCATIONS_PER_MINUTE) * 60000;
   for (let i = 0; i < points.length; i += CHUNK) {
     const started = Date.now();
-    out.push(...(await fetchChunk(points.slice(i, i + CHUNK))));
+    out.push(...(await fetchChunk(points.slice(i, i + CHUNK), variables)));
     console.log(`  ${Math.min(i + CHUNK, points.length)}/${points.length}`);
     if (i + CHUNK < points.length) await sleep(Math.max(0, perChunkMs - (Date.now() - started)));
   }
@@ -99,20 +99,20 @@ async function main() {
   console.log(`Grid ${grid.nlat}x${grid.nlon}, ${cellIdx.length} cells over the lower 48; ${fieldCodes.length} fields.`);
 
   if (process.argv.includes("--probe")) {
-    const [loc] = await fetchChunk([{ lat: 36.3392, lon: -97.9166 }]);
+    const [loc] = await fetchChunk([{ lat: 36.3392, lon: -97.9166 }], gridVariables());
     const h = loc.hourly;
     console.log("keys:", Object.keys(loc).join(","), "elevation:", loc.elevation, "units:", JSON.stringify(loc.hourly_units).slice(0, 400));
     console.log("hours:", h.time.length, h.time[0], "…", h.time.at(-1));
-    for (const k of ["temperature_2m", "visibility", "precipitation", "cape", "weather_code", "temperature_850hPa", "cloud_cover_850hPa", "geopotential_height_850hPa"]) {
+    for (const k of [`wind_speed_${WIND_HPA}hPa`, `wind_direction_${WIND_HPA}hPa`, "visibility", "precipitation", "cape", "weather_code", "temperature_850hPa", "cloud_cover_850hPa", "geopotential_height_850hPa"]) {
       console.log(k, JSON.stringify(h[k]?.slice(0, 6)), "nulls:", h[k]?.filter((v) => v == null).length);
     }
     return;
   }
 
   console.log("Fetching grid…");
-  const gridResp = await fetchAll(cellIdx.map((k) => gridPoint(grid, k)));
+  const gridResp = await fetchAll(cellIdx.map((k) => gridPoint(grid, k)), gridVariables());
   console.log("Fetching fields…");
-  const fieldResp = await fetchAll(fieldCodes.map((c) => ({ lat: factsFile.facts[c].lat, lon: factsFile.facts[c].lon })));
+  const fieldResp = await fetchAll(fieldCodes.map((c) => ({ lat: factsFile.facts[c].lat, lon: factsFile.facts[c].lon })), hourlyVariables());
 
   const times = gridResp[0].hourly.time;
   const gridLocs = new Map(cellIdx.map((k, n) => [k, gridResp[n]]));
@@ -124,6 +124,7 @@ async function main() {
   await writeFile(path.join(OUT_DIR, "index.json"), JSON.stringify(files.index));
   await writeFile(path.join(OUT_DIR, "fields.json"), JSON.stringify(files.fields));
   for (const [date, day] of Object.entries(files.days)) await writeFile(path.join(OUT_DIR, `${date}.json`), JSON.stringify(day));
+  if (!files.index.wind) console.log("::warning::no cruise winds in this forecast: the flight plan will use still-air times");
   console.log(`Wrote ${files.index.steps.length} steps over ${files.index.dates.length} dates to ${OUT_DIR}`);
 }
 
